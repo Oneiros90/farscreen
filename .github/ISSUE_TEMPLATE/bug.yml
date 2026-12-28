@@ -1,0 +1,30 @@
+name: Something does not work
+description: A video that does not play, a device that is not listed, or anything else
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens
+      description: If a video does not play, give the address of its page when you can share it.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Maker and model
+  - type: input
+    id: system
+    attributes:
+      label: System and browser
+      placeholder: Windows 11, Firefox 150
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What the helper says
+      description: |
+        In a terminal, run `farscreen find`, or `farscreen play DEVICE ADDRESS KIND` for a video. The README tells where the helper is.
+        Remove the addresses you do not want to share.
+      render: text

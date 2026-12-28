@@ -2,8 +2,11 @@
 
 An extension for Firefox and Chrome that finds the video on the current page and plays it on another screen, without leaving the browser.
 
-When a page has a video, a small icon appears in the address bar of Firefox. In Chrome it is in the toolbar, and lights up.
+When a page has a video, a small icon appears in the address bar of Firefox, or turns blue in the toolbar of Chrome.
 Click it, then click the device to play on.
+
+Chrome hides the icons of new extensions. To see it, click the puzzle piece in the toolbar, then the pin next to Farscreen.
+It is grey, and turns blue when a page has a video.
 
 ![The icon in the address bar of Firefox](docs/address-bar.png)
 
@@ -22,6 +25,10 @@ Click it, then click the device to play on.
   for videos the device cannot play as they are. YouTube needs both, and [Deno](https://deno.com/).
 
 Farscreen is young, and devices differ a lot. If something does not work on yours, please open an issue with its model and your system.
+
+### Installing the extension
+
+It is not in the stores yet. Until then, [run it from the source](#development).
 
 ### Installing the helper
 
@@ -67,8 +74,12 @@ The helper tries the lightest way first, and moves on until the device reports t
 | --- | --- | --- | --- |
 | Direct | HLS streams with a single audio track and no subtitles | No | Yes |
 | Arranged | HLS streams with tracks to choose from | Yes | Yes |
+| Repackaged | HLS streams made of MP4 fragments, when the device refuses them as they are. `ffmpeg` changes only the container, piece by piece | Yes | Yes |
 | Relayed | Video files, and streams that check which site asks for them | Yes | Yes |
 | Converted | Everything else, repackaged by `ffmpeg` | Yes | No |
+
+Some sites give the pieces of their streams false names, such as `.png`. The helper gives them their true ones back,
+because devices go by the name.
 
 YouTube is always converted: its picture and sound come separately. It goes up to 1080p. A conversion uses a temporary
 file as large as the video, which disappears at the end. If the site or the device drops a video half way, the helper
@@ -85,7 +96,7 @@ It does not work with DRM-protected video (Netflix, Disney+, Prime Video and sim
 Nothing is sent until you click a device. Then the address of the video, the title of the page and the name of the site
 go to the helper on your computer, which contacts only that site and your device. There are no analytics.
 The extension remembers the devices it found and the languages you chose. While the helper serves a video, only the
-chosen device can fetch it.
+chosen device can fetch it. The [privacy policy](PRIVACY.md) has the details.
 
 | Permission | Why |
 | --- | --- |
@@ -112,6 +123,7 @@ The extension is in `extension/`, ready for Firefox. The version for Chrome is t
 cd helper
 cargo run -- install   # build the helper and let the browsers use it
 cargo test
+cargo fmt
 ```
 
 | File | Role |
@@ -121,7 +133,7 @@ cargo test
 | `extension/background.js` | Watches for stream playlists, shows the icon, talks to the helper |
 | `extension/choose.html`, `extension/missing.html` | The list of devices and the install page |
 | `extension/platform.js`, `chrome/platform.js` | What each browser does in its own way |
-| `extension/_locales/` | The interface in 53 languages |
+| `extension/_locales/` | The interface in 62 languages |
 | `helper/src/device.rs` | Finds the devices and commands them |
 | `helper/src/session.rs` | Chooses how to play a video, and follows it to the end |
 | `helper/src/server.rs`, `conversion.rs` | Serve a video to the device, as it is or through `ffmpeg` |
