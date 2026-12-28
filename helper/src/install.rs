@@ -8,7 +8,7 @@ use std::{env, fs};
 /// The name the extension calls.
 const NAME: &str = "farscreen";
 const FIREFOX_EXTENSION: &str = "farscreen@oneiros90.github.io";
-const CHROME_EXTENSION: &str = "jkmmokkgcaolekggbbiplfbgnaebbiol";
+const CHROME_EXTENSION: &str = "beicgdkficpkdmfcfkmlmcakhcocjogj";
 
 /// Chrome and the browsers that work like it: their folder on macOS, on Linux, and their registry key on Windows.
 const CHROMES: [(&str, &str, &str); 3] = [
