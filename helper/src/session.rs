@@ -1,8 +1,9 @@
 //! One video on one device, from the click to the end.
 
-use crate::conversion::{probe, Codecs, Conversion};
+use crate::captions::{self, Cue};
+use crate::conversion::{probe, start_of, Codecs, Conversion};
 use crate::device::{Device, Media};
-use crate::hls::{best_of, first_piece, has_tracks, is_disguised, is_fragmented, readdress, with_tracks};
+use crate::hls::{best_of, first_piece, has_tracks, is_disguised, is_fragmented, readdress, with_captions, with_tracks};
 use crate::log;
 use crate::server::{Packaging, Server, HLS_MIME, SEEKABLE, STREAMED, TS_MIME};
 use crate::site::{headers_of, is_hls, pick, resolve};
@@ -44,6 +45,8 @@ pub struct Job {
     pub user_agent: String,
     pub audio: Option<String>,
     pub subtitles: Option<String>,
+    /// Subtitles from elsewhere, instead of those of the video.
+    pub captions: Vec<Cue>,
     /// Where to start from, in seconds.
     pub at: u64,
 }
@@ -61,6 +64,7 @@ impl Job {
             duration: video["duration"].as_f64().unwrap_or(0.0) as u64,
             audio: choice("audio"),
             subtitles: choice("subtitles"),
+            captions: captions::from_message(&video["captions"]),
             at: 0,
         }
     }
@@ -223,7 +227,20 @@ impl Session {
             None => (self.job.title.clone(), self.job.duration),
         };
         let title = if title.is_empty() { "Video".into() } else { title };
-        Media { url, mime, features: SEEKABLE, title, duration, local: true }
+        Media { url, mime, features: SEEKABLE, title, duration, captions: None, local: true }
+    }
+
+    /// The address of a track with the subtitles from elsewhere, if there are any.
+    fn track(&self, stream: &str, headers: &Headers) -> Result<Option<String>> {
+        let cues = &self.job.captions;
+        if cues.is_empty() {
+            return Ok(None);
+        }
+        let server = self.server()?;
+        // Their times count from the start of the video, but the clock of a stream may start anywhere.
+        let start = start_of(&server.playlist(stream, headers, Packaging::Original));
+        let text = server.captions(captions::vtt(cues, start), "subtitles.vtt", "text/vtt");
+        Ok(Some(server.text(captions::playlist(&text, cues, self.job.duration))))
     }
 
     fn hls_ways(&self, url: String, headers: Headers, about: Option<About>) -> Result<Vec<Way>> {
@@ -240,11 +257,15 @@ impl Session {
         let address = base.join(first_piece(&pieces)).map(|url| url.path().to_string()).unwrap_or_default();
         // A device would take pieces with a false name for something else.
         let is_open = !is_disguised(&address) && is_readable(&url, &vec![]);
+        let track = self.track(&inputs[0], &headers)?;
         let mut ways = Vec::new();
         if is_open {
             let about = about.clone();
-            ways.push(if has_tracks(&original) {
-                let text = readdress(&playlist, |address, _| base.join(address).map_or_else(|_| address.into(), String::from));
+            ways.push(if has_tracks(&original) || track.is_some() {
+                let mut text = readdress(&playlist, |address, _| base.join(address).map_or_else(|_| address.into(), String::from));
+                if let Some(track) = &track {
+                    text = with_captions(&text, base.as_str(), track);
+                }
                 way("arranged", move |session| Ok(session.media(session.server()?.text(text), HLS_MIME, &about)))
             } else {
                 let url = url.clone();
@@ -254,22 +275,24 @@ impl Session {
         let mut relayed = Vec::new();
         // Some devices accept only some fragmented MP4s, while MPEG-TS suits them all.
         if is_fragmented(&pieces) && is_installed("ffmpeg") {
-            relayed.push(("repackaged", playlist.clone(), Packaging::Ts));
+            relayed.push(("repackaged", playlist.clone(), Packaging::Ts, track.clone()));
         }
-        relayed.push(("relayed", playlist, Packaging::Original));
-        if self.job.subtitles.is_some() {
-            relayed.push(("relayed without subtitles", with_tracks(&original, audio, None), Packaging::Original));
+        relayed.push(("relayed", playlist, Packaging::Original, track.clone()));
+        if self.job.subtitles.is_some() || track.is_some() {
+            relayed.push(("relayed without subtitles", with_tracks(&original, audio, None), Packaging::Original, None));
         }
-        for (name, playlist, packaging) in relayed {
+        for (name, playlist, packaging, track) in relayed {
             let (url, base, headers, about) = (url.clone(), base.clone(), headers.clone(), about.clone());
             let lists_pieces = !has_tracks(&playlist) && !playlist.contains("#EXT-X-STREAM-INF:");
             ways.push(way(name, move |session| {
                 let server = session.server()?;
                 // A list of pieces grows when the stream is live, so it is read again each time.
                 let address = if lists_pieces {
-                    server.playlist(&url, &headers, packaging)
+                    let pieces = server.playlist(&url, &headers, packaging);
+                    track.map_or(pieces.clone(), |track| server.text(with_captions(&playlist, &pieces, &track)))
                 } else {
-                    server.relayed_text(&playlist, &base, &headers, packaging)
+                    let text = server.relayed(&playlist, &base, &headers, packaging);
+                    server.text(track.map_or(text.clone(), |track| with_captions(&text, "", &track)))
                 };
                 Ok(session.media(address, HLS_MIME, &about))
             }));
@@ -289,10 +312,19 @@ impl Session {
         if codecs.picture.is_empty() || FILE_PICTURES.contains(&codecs.picture.as_str()) {
             let path = Url::parse(&url).map(|url| url.path().to_ascii_lowercase()).unwrap_or_default();
             let (extension, mime) = FILE_TYPES.into_iter().find(|(end, _)| path.ends_with(&format!(".{end}"))).unwrap_or(FILE_TYPES[0]);
-            let (url, headers, about) = (url.clone(), headers.clone(), about.clone());
-            ways.push(way("relayed", move |session| {
-                Ok(session.media(session.server()?.file(&url, &headers, mime, extension), mime, &about))
-            }));
+            let relayed = |name, cues: Vec<Cue>| {
+                let (url, headers, about) = (url.clone(), headers.clone(), about.clone());
+                way(name, move |session| {
+                    let server = session.server()?;
+                    let captions = (!cues.is_empty()).then(|| server.captions(captions::srt(&cues), "video.srt", "text/srt"));
+                    let address = server.file(&url, &headers, mime, extension, captions.clone());
+                    Ok(Media { captions, ..session.media(address, mime, &about) })
+                })
+            };
+            if !self.job.captions.is_empty() {
+                ways.push(relayed("relayed with subtitles", self.job.captions.clone()));
+            }
+            ways.push(relayed("relayed", vec![]));
         }
         ways.push(way("converted", move |session| session.convert(vec![url], &headers, Some(codecs), about)));
         ways

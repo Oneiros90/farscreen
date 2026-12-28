@@ -8,7 +8,8 @@ const REFRESH_DELAY = 250; // ms
 const NEW_STREAM_AGE = 2000; // ms
 const HELPER = "farscreen";
 
-// tabId -> { streams, videos: Map(frameId -> [...]), frames, found, sent: Set of addresses, timer, starting: a device, failed }
+// tabId -> { streams, videos: Map(frameId -> [...]), frames, found, sent: Set of addresses, timer, starting: a device, failed,
+//            added: subtitles from elsewhere, { name, cues, delay: in seconds, isChosen } }
 const tabs = new Map();
 
 function state(tabId) {
@@ -216,17 +217,17 @@ async function search(tabId) {
     devices.splice(MAX_DEVICES);
     remember();
   } catch (error) {
-    if (error.missing) openMissing(tabId);
+    if (error.missing) openPage(tabId, "missing.html");
     else console.error(error);
   }
   searching = false;
   showAll();
 }
 
-async function openMissing(tabId) {
+async function openPage(tabId, url) {
   popups.get(tabId)?.postMessage({ close: true });
   const { index } = await browser.tabs.get(tabId);
-  browser.tabs.create({ url: "missing.html", index: index + 1, openerTabId: tabId });
+  browser.tabs.create({ url, index: index + 1, openerTabId: tabId });
 }
 
 async function play(tabId, { url, device: deviceId, audio, subtitles }) {
@@ -238,11 +239,13 @@ async function play(tabId, { url, device: deviceId, audio, subtitles }) {
   playback = null; // The helper drops the last one at once
   showAll();
   const { title } = await browser.tabs.get(tabId);
+  const added = subtitles === ADDED && s.added;
   try {
     await helper.call("play", {
       device: { id: device.id, location: device.location },
       video: {
-        url: Detect.sendable(url), kind: video.kind, duration: video.duration, title, audio, subtitles,
+        url: Detect.sendable(url), kind: video.kind, duration: video.duration, title, audio,
+        subtitles: added ? "" : subtitles, captions: added ? Captions.delayed(added.cues, added.delay) : [],
         referer: Detect.refererOf(url, s), userAgent: navigator.userAgent,
       },
     });
@@ -327,14 +330,33 @@ async function command(change) {
 
 // ---------- The popup ----------
 
+const ADDED = "added"; // Stands for the subtitles from elsewhere among those of the video
 const popups = new Map(); // tabId -> port
 
 function show(tabId) {
   const s = state(tabId);
   popups.get(tabId)?.postMessage({
     videos: s.found, retry: wasSent(s), failed: !!s.failed, starting: s.starting, devices: shownDevices(), playing: playing?.id, searching, preferred,
-    playback: shownPlayback(),
+    playback: shownPlayback(), added: s.added && { ...s.added, cues: undefined },
   });
+}
+
+function prefer(tabId, tracks) {
+  const { added } = state(tabId);
+  if (added && "subtitles" in tracks) {
+    added.isChosen = tracks.subtitles === ADDED;
+    Platform.save(tabId, state(tabId));
+    if (added.isChosen) return; // They are of this video only
+  }
+  Object.assign(preferred, tracks);
+  remember();
+}
+
+function setDelay(tabId, delay) {
+  const s = state(tabId);
+  if (!s.added) return;
+  s.added.delay = delay;
+  Platform.save(tabId, s);
 }
 
 function showAll() {
@@ -350,10 +372,9 @@ function onConnect(port) {
   });
   port.onMessage.addListener((message) => {
     if (message.type === "play") play(tabId, message);
-    else if (message.type === "prefer") {
-      Object.assign(preferred, message.tracks);
-      remember();
-    }
+    else if (message.type === "prefer") prefer(tabId, message.tracks);
+    else if (message.type === "delay") setDelay(tabId, message.delay);
+    else if (message.type === "add") openPage(tabId, `subtitles.html?tab=${tabId}`);
     else if (message.type === "command") command(message.change);
     else if (message.type === "stop") stop();
   });
@@ -363,6 +384,12 @@ function onConnect(port) {
 }
 
 function onMessage(message, sender) {
+  if (message.type === "subtitles" && sender.url?.startsWith(browser.runtime.getURL(""))) {
+    const { tabId, name, cues } = message;
+    if (!tabs.has(tabId)) return;
+    state(tabId).added = { name, cues, delay: 0, isChosen: true };
+    refreshSoon(tabId);
+  }
   if (message.type !== "videos") return;
   state(sender.tab.id).videos.set(sender.frameId, message.videos);
   refreshSoon(sender.tab.id);

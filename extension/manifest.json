@@ -14,7 +14,7 @@
   "incognito": "not_allowed",
   "permissions": ["<all_urls>", "webRequest", "webRequestBlocking", "webNavigation", "nativeMessaging", "storage"],
   "icons": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
-  "background": { "scripts": ["platform.js", "detect.js", "background.js"] },
+  "background": { "scripts": ["platform.js", "detect.js", "captions.js", "background.js"] },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],

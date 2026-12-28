@@ -140,23 +140,48 @@ function startPlayer() {
 
 // ---------- The choice ----------
 
+const ADDED = "added"; // The subtitles from elsewhere
+const ADD = "add"; // The choice that asks for them
+const CAN_ADD = ["hls", "file"]; // The others have to be converted, and lose them
+
 function fillMenu(kind, tracks) {
-  const wanted = [view.preferred[kind], tracks.find((t) => t.selected)?.id].find((id) => id === "" || tracks.some((t) => t.id === id));
+  const added = kind === "subtitles" && view.added?.isChosen && ADDED;
+  const wanted = [added, view.preferred[kind], tracks.find((t) => t.selected)?.id].find((id) => id === "" || tracks.some((t) => t.id === id));
   const menu = $("#" + kind);
   menu.replaceChildren(...tracks.map(({ id, name }) => new Option(name, id, false, id === wanted)));
-  menu.onchange = () => port.postMessage({ type: "prefer", tracks: { [kind]: menu.value } });
+  menu.onchange = () => {
+    if (menu.value === ADD) port.postMessage({ type: "add" });
+    else port.postMessage({ type: "prefer", tracks: { [kind]: menu.value } });
+    renderDelay();
+  };
+}
+
+function renderDelay() {
+  $("#delay").parentElement.hidden = $("#subtitles").value !== ADDED;
+}
+
+function subtitleTracks({ kind, subtitles = [] }) {
+  const message = (name) => browser.i18n.getMessage(name);
+  const tracks = [{ id: "", name: message("off") }, ...subtitles];
+  if (!CAN_ADD.includes(kind)) return tracks;
+  if (view.added) tracks.push({ id: ADDED, name: view.added.name });
+  return [...tracks, { id: ADD, name: message("addSubtitles") + "…" }];
 }
 
 // The menus are filled once per video, so that a device that turns up does not close them.
 function renderTracks() {
   if (listed === chosen) return;
   listed = chosen;
-  const { audio = [], subtitles = [] } = view.videos.find((v) => v.url === chosen) || {};
+  const video = view.videos.find((v) => v.url === chosen) || {};
+  const { audio = [] } = video;
+  const subtitles = subtitleTracks(video);
   fillMenu("audio", audio);
-  fillMenu("subtitles", [{ id: "", name: browser.i18n.getMessage("off") }, ...subtitles]);
+  fillMenu("subtitles", subtitles);
+  $("#delay").value = view.added?.delay ?? 0;
+  renderDelay();
   $("#audio").parentElement.hidden = audio.length < 2;
-  $("#subtitles").parentElement.hidden = !subtitles.length;
-  $("#tracks").hidden = audio.length < 2 && !subtitles.length;
+  $("#subtitles").parentElement.hidden = subtitles.length < 2;
+  $("#tracks").hidden = audio.length < 2 && subtitles.length < 2;
 }
 
 function render() {
@@ -175,6 +200,7 @@ function render() {
 }
 
 startPlayer();
+$("#delay").oninput = () => port.postMessage({ type: "delay", delay: $("#delay").valueAsNumber || 0 });
 (async () => {
   const [{ id }] = await browser.tabs.query({ active: true, currentWindow: true });
   port = browser.runtime.connect({ name: String(id) });

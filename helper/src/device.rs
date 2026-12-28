@@ -33,6 +33,8 @@ pub struct Media {
     pub features: &'static str,
     pub title: String,
     pub duration: u64,
+    /// The address of the subtitles of a video file. Streams name theirs in the playlist.
+    pub captions: Option<String>,
     /// Whether this computer has to stay on.
     pub local: bool,
 }
@@ -175,11 +177,21 @@ impl Device {
     pub fn start(&self, media: &Media, cancelled: &Flag) -> Result<()> {
         self.settle();
         let length = if media.duration > 0 { format!(" duration=\"{}\"", to_clock(media.duration)) } else { String::new() };
+        // There is no standard for subtitles: these are the ways of Samsung, of others, and of the rest.
+        let (mut names, mut marks, mut captions) = ("", String::new(), String::new());
+        if let Some(url) = media.captions.as_deref().map(escape) {
+            names = " xmlns:sec=\"http://www.sec.co.kr/\" xmlns:pv=\"http://www.pv.com/pvns/\"";
+            marks = format!(" pv:subtitleFileType=\"SRT\" pv:subtitleFileUri=\"{url}\"");
+            captions = format!(
+                "<sec:CaptionInfo sec:type=\"srt\">{url}</sec:CaptionInfo><sec:CaptionInfoEx sec:type=\"srt\">{url}</sec:CaptionInfoEx>\
+                 <res protocolInfo=\"http-get:*:text/srt:*\">{url}</res>"
+            );
+        }
         let details = format!(
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" \
-             xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">\
+             xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"{names}><item id=\"0\" parentID=\"-1\" restricted=\"1\">\
              <dc:title>{}</dc:title><upnp:class>object.item.videoItem.movie</upnp:class>\
-             <res protocolInfo=\"http-get:*:{}:{}\"{length}>{}</res></item></DIDL-Lite>",
+             <res protocolInfo=\"http-get:*:{}:{}\"{length}{marks}>{}</res>{captions}</item></DIDL-Lite>",
             escape(&media.title),
             media.mime,
             media.features,

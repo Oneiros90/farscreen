@@ -23,6 +23,6 @@ for (const locale of fs.readdirSync(locales)) {
 test("every message is used, and every message used exists", () => {
   const files = fs.readdirSync(extension).filter((f) => /\.(js|html|json)$/.test(f));
   const source = files.map((f) => fs.readFileSync(path.join(extension, f), "utf8")).join("\n");
-  const used = [...source.matchAll(/__MSG_(\w+)__|data-i18n="(\w+)"|"((?:choose|retry)Title|copied|stop|pause|resume|off)"/g)].map((m) => m[1] || m[2] || m[3]);
+  const used = [...source.matchAll(/__MSG_(\w+)__|data-i18n="(\w+)"|"((?:choose|retry)Title|copied|stop|pause|resume|off|addSubtitles)"/g)].map((m) => m[1] || m[2] || m[3]);
   assert.deepEqual([...new Set(used)].sort(), [...english].sort());
 });

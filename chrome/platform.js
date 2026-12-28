@@ -20,8 +20,8 @@ const Platform = {
       }
     });
   },
-  save(tabId, { streams, videos, frames, found, sent }) {
-    browser.storage.session.set({ [tabId]: { streams, videos: [...videos], frames, found, sent: [...sent] } }).catch(console.error);
+  save(tabId, { streams, videos, frames, found, sent, added }) {
+    browser.storage.session.set({ [tabId]: { streams, videos: [...videos], frames, found, sent: [...sent], added } }).catch(console.error);
   },
   forget(tabId) {
     browser.storage.session.remove(String(tabId));

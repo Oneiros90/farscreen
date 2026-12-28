@@ -51,6 +51,14 @@ pub fn probe(url: &str, headers: &Headers) -> Codecs {
     Codecs { picture: first("video").unwrap_or_default(), sound: first("audio").unwrap_or_default() }
 }
 
+/// What the clock of a stream says at its beginning, in seconds: 0 when it cannot be told.
+pub fn start_of(url: &str) -> f64 {
+    let mut program = command("ffprobe");
+    program.args(["-v", "error", "-protocol_whitelist", PROTOCOLS, "-show_entries", "format=start_time", "-of", "json", url]);
+    let answer = output_within(program, Duration::from_secs(20)).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok());
+    answer.and_then(|answer| answer["format"]["start_time"].as_str()?.parse().ok()).unwrap_or(0.0)
+}
+
 /// Turns a fragment of an MP4 into MPEG-TS, keeping its place in time.
 pub fn repackage(start: &[u8], piece: &[u8]) -> Result<Vec<u8>> {
     let mut program = command("ffmpeg");

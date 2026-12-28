@@ -2,6 +2,7 @@
 //! Firefox and Chrome run this program for the Farscreen extension. In a terminal it also works on its own.
 
 mod browser;
+mod captions;
 mod conversion;
 mod device;
 mod hls;

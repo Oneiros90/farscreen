@@ -1,2 +1,2 @@
 "use strict";
-importScripts("platform.js", "detect.js", "background.js");
+importScripts("platform.js", "detect.js", "captions.js", "background.js");

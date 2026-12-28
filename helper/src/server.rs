@@ -26,16 +26,16 @@ const PAUSE: Duration = Duration::from_secs(3600);
 
 #[derive(Clone)]
 enum Route {
-    /// A video file, passed on with the headers that DLNA players insist on.
-    File(String, Arc<Headers>, &'static str),
+    /// A video file, passed on with the headers that DLNA players insist on, and the address of its subtitles.
+    File(String, Arc<Headers>, &'static str, Option<String>),
     /// A piece of a stream, with its type when the site gives a false one.
     Piece(String, Arc<Headers>, Option<&'static str>),
     /// A fragment of an MP4 and its start, to repackage as MPEG-TS.
     Fragment(Part, Part, Arc<Headers>),
     /// An HLS playlist of the site, whose every address leads back here.
     Playlist(String, Arc<Headers>, Packaging),
-    /// A playlist made here.
-    Text(String),
+    /// A playlist or subtitles made here, with their type.
+    Text(String, &'static str),
     Conversion(Arc<Conversion>),
 }
 
@@ -101,8 +101,8 @@ impl Server {
         Ok(Server(inner))
     }
 
-    pub fn file(&self, url: &str, headers: &Headers, mime: &'static str, extension: &str) -> String {
-        self.0.add(url, &format!("video.{extension}"), Route::File(url.into(), Arc::new(headers.clone()), mime))
+    pub fn file(&self, url: &str, headers: &Headers, mime: &'static str, extension: &str, captions: Option<String>) -> String {
+        self.0.add(url, &format!("video.{extension}"), Route::File(url.into(), Arc::new(headers.clone()), mime, captions))
     }
 
     pub fn playlist(&self, url: &str, headers: &Headers, packaging: Packaging) -> String {
@@ -110,12 +110,16 @@ impl Server {
     }
 
     pub fn text(&self, text: String) -> String {
-        self.0.add(&text.clone(), "video.m3u8", Route::Text(text))
+        self.0.add(&text.clone(), "video.m3u8", Route::Text(text, HLS_MIME))
+    }
+
+    pub fn captions(&self, text: String, name: &str, mime: &'static str) -> String {
+        self.0.add(&text.clone(), name, Route::Text(text, mime))
     }
 
     /// A playlist rearranged here, whose every address leads back here.
-    pub fn relayed_text(&self, playlist: &str, base: &Url, headers: &Headers, packaging: Packaging) -> String {
-        self.text(self.0.rewrite(playlist, base, &Arc::new(headers.clone()), packaging))
+    pub fn relayed(&self, playlist: &str, base: &Url, headers: &Headers, packaging: Packaging) -> String {
+        self.0.rewrite(playlist, base, &Arc::new(headers.clone()), packaging)
     }
 
     pub fn conversion(&self, conversion: Arc<Conversion>) -> String {
@@ -209,17 +213,21 @@ impl Inner {
             let route = self.routes.lock().unwrap().get(token).cloned().filter(|_| is_client);
             match route {
                 None => request.reply(404, &[("Content-Length", "0")])?,
-                Some(Route::Text(text)) => request.send_playlist(&text)?,
+                Some(Route::Text(text, mime)) => request.send_text(&text, mime)?,
                 Some(Route::Playlist(url, headers, packaging)) => match read_playlist(&url, &headers) {
-                    Ok((text, base)) => request.send_playlist(&self.rewrite(&text, &base, &headers, packaging))?,
+                    Ok((text, base)) => request.send_text(&self.rewrite(&text, &base, &headers, packaging), HLS_MIME)?,
                     Err(error) => {
                         log!("reading a playlist: {error}");
                         request.reply(502, &[("Content-Length", "0")])?;
                     }
                 },
-                Some(Route::Piece(url, headers, mime)) => self.relay(&mut request, &url, &headers, mime, false)?,
+                Some(Route::Piece(url, headers, mime)) => self.relay(&mut request, &url, &headers, mime, &[])?,
                 Some(Route::Fragment(start, piece, headers)) => self.send_fragment(&mut request, &start, &piece, &headers)?,
-                Some(Route::File(url, headers, mime)) => self.relay(&mut request, &url, &headers, Some(mime), true)?,
+                Some(Route::File(url, headers, mime, captions)) => {
+                    let captions = ("CaptionInfo.sec", captions.as_deref().unwrap_or(""));
+                    let more = [("contentFeatures.dlna.org", SEEKABLE), ("transferMode.dlna.org", "Streaming"), captions];
+                    self.relay(&mut request, &url, &headers, Some(mime), &more)?;
+                }
                 Some(Route::Conversion(conversion)) => conversion.serve(&mut request)?,
             }
             if !request.keep_alive || self.is_closed() {
@@ -253,7 +261,7 @@ impl Inner {
     }
 
     /// Passes a web file on, and picks up where it left off if the site drops the connection.
-    fn relay(&self, request: &mut Request, url: &str, headers: &Headers, mime: Option<&str>, is_file: bool) -> Result<()> {
+    fn relay(&self, request: &mut Request, url: &str, headers: &Headers, mime: Option<&str>, more: &[(&str, &str)]) -> Result<()> {
         let mut answer = match fetch(url, headers, request.range.as_deref()) {
             Ok(answer) => answer,
             Err(error) => {
@@ -274,9 +282,7 @@ impl Inner {
             ("Content-Range", &range),
             ("Accept-Ranges", "bytes"),
         ];
-        if is_file {
-            reply.extend([("contentFeatures.dlna.org", SEEKABLE), ("transferMode.dlna.org", "Streaming")]);
-        }
+        reply.extend(more);
         request.keep_alive &= left.is_some();
         request.reply(answer.status(), &reply)?;
         if request.is_head {
@@ -381,8 +387,8 @@ impl Request {
         Ok(self.stream.write_all(data)?)
     }
 
-    fn send_playlist(&mut self, text: &str) -> Result<()> {
-        self.reply(200, &[("Content-Type", HLS_MIME), ("Content-Length", &text.len().to_string()), ("Cache-Control", "no-cache")])?;
+    fn send_text(&mut self, text: &str, mime: &str) -> Result<()> {
+        self.reply(200, &[("Content-Type", mime), ("Content-Length", &text.len().to_string()), ("Cache-Control", "no-cache")])?;
         if self.wants_body() {
             self.send(text.as_bytes())
         } else {
@@ -431,15 +437,17 @@ mod tests {
         let data: Arc<Vec<u8>> = Arc::new((0..1_000_000u32).map(|n| (n % 251) as u8).collect());
         let url = site(data.clone());
         let server = Server::new(Ipv4Addr::LOCALHOST).unwrap();
-        let address = server.file(&url, &vec![("Referer".into(), "https://a.example/".into())], "video/mp4", "mp4");
+        let address =
+            server.file(&url, &vec![("Referer".into(), "https://a.example/".into())], "video/mp4", "mp4", Some("http://c/s.srt".into()));
         let answer = web::fetch(&address, &vec![], None).unwrap();
         assert_eq!(answer.header("contentFeatures.dlna.org"), Some(SEEKABLE));
         assert_eq!(answer.header("Content-Type"), Some("video/mp4"));
+        assert_eq!(answer.header("CaptionInfo.sec"), Some("http://c/s.srt"));
         let mut received = Vec::new();
         answer.into_reader().read_to_end(&mut received).unwrap();
         assert!(received == *data);
         // A refusal is passed on.
-        assert_eq!(web::fetch(&server.file(&url, &vec![], "video/mp4", "mp4"), &vec![], None).unwrap().status(), 403);
+        assert_eq!(web::fetch(&server.file(&url, &vec![], "video/mp4", "mp4", None), &vec![], None).unwrap().status(), 403);
     }
 
     #[test]

@@ -11,6 +11,8 @@ It is grey, and turns blue when a page has a video or a device is playing one.
 ![The icon in the address bar of Firefox](docs/address-bar.png)
 
 - **Several languages?** Choose the audio and the subtitles first, when the video offers them.
+- **Subtitles of your own?** Under *Subtitles*, add an SRT or VTT file, or its address. If they come too soon or too late,
+  change the delay and click the device again.
 - **Several videos on the page?** Pick one from the list.
 - **It didn't play?** Open the icon again to try another source for the same video, such as the page itself.
 - **Want to pause, jump or stop?** While a video plays on a device, the icon is there on every site, with the controls.
@@ -74,7 +76,7 @@ The helper tries the lightest way first, and moves on until the device reports t
 
 | Way | When | The computer must stay on | Seeking |
 | --- | --- | --- | --- |
-| Direct | HLS streams with a single audio track and no subtitles | No | Yes |
+| Direct | HLS streams with a single audio track and no subtitles, not even added ones | No | Yes |
 | Arranged | HLS streams with tracks to choose from | Yes | Yes |
 | Repackaged | HLS streams made of MP4 fragments, when the device refuses them as they are. `ffmpeg` changes only the container, piece by piece | Yes | Yes |
 | Relayed | Video files, and streams that check which site asks for them | Yes | Yes |
@@ -90,6 +92,9 @@ tries to resume it, except that a device which drops a converted video has to be
 The device gets one subtitle track at a time, because some TVs hang on two. To change track, choose it and click the
 device again: the video goes on from where it was. Videos that have to be converted lose their subtitles.
 
+Subtitles that you add become a track of an HLS stream, which then goes through the computer. With a video file they are
+only offered to the device, in the ways of Samsung and of others, because DLNA has no standard for them: some devices ignore them.
+
 It does not work with DRM-protected video (Netflix, Disney+, Prime Video and similar), with sites that need your login
 (cookies are never read), or in private windows.
 
@@ -98,7 +103,7 @@ It does not work with DRM-protected video (Netflix, Disney+, Prime Video and sim
 Nothing is sent until you click a device. Then the address of the video, the title of the page and the name of the site
 go to the helper on your computer, which contacts only that site and your device. There are no analytics.
 The extension remembers the devices it found and the languages you chose. While the helper serves a video, only the
-chosen device can fetch it. The [privacy policy](PRIVACY.md) has the details.
+chosen device can fetch it. Subtitles are read from the address you paste, without cookies. The [privacy policy](PRIVACY.md) has the details.
 
 | Permission | Why |
 | --- | --- |
@@ -131,14 +136,16 @@ cargo fmt
 | File | Role |
 | --- | --- |
 | `extension/detect.js` | Decides which videos a page offers (pure functions, unit tested) |
+| `extension/captions.js` | Reads subtitle files (pure functions, unit tested) |
 | `extension/content.js` | Reports `<video>` elements, including those in shadow DOM |
 | `extension/background.js` | Watches for stream playlists, shows the icon, talks to the helper |
-| `extension/choose.html`, `extension/missing.html` | The list of devices and the install page |
+| `extension/choose.html`, `extension/subtitles.html`, `extension/missing.html` | The list of devices with the controls, the page to add subtitles and the install page |
 | `extension/platform.js`, `chrome/platform.js` | What each browser does in its own way |
 | `extension/_locales/` | The interface in 62 languages |
 | `helper/src/device.rs` | Finds the devices and commands them |
 | `helper/src/session.rs` | Chooses how to play a video, and follows it to the end |
 | `helper/src/server.rs`, `conversion.rs` | Serve a video to the device, as it is or through `ffmpeg` |
+| `helper/src/captions.rs` | Writes the added subtitles for the device |
 | `helper/src/hls.rs`, `site.rs` | Read HLS playlists and the answers of `yt-dlp` |
 | `helper/src/browser.rs`, `install.rs` | Talk to the extension, and install the helper |
 

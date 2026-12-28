@@ -87,6 +87,32 @@ pub fn with_tracks(playlist: &str, audio: Option<&str>, subtitles: Option<&str>)
     result
 }
 
+/// The playlist with a track of subtitles from elsewhere, to which `with_tracks` has left no other.
+/// `address` is that of the playlist itself: one that only lists pieces needs another over it to have tracks.
+pub fn with_captions(playlist: &str, address: &str, captions: &str) -> String {
+    let track = format!(
+        "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"farscreen\",NAME=\"Farscreen\",LANGUAGE=\"und\",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,URI=\"{captions}\""
+    );
+    if !playlist.contains("#EXT-X-STREAM-INF:") {
+        return format!("#EXTM3U\n{track}\n#EXT-X-STREAM-INF:BANDWIDTH=8000000,SUBTITLES=\"farscreen\"\n{address}\n");
+    }
+    let mut result = String::new();
+    let mut track = Some(track);
+    for line in playlist.lines().map(str::trim) {
+        if line.starts_with("#EXT-X-STREAM-INF:") {
+            result.extend(track.take().map(|track| track + "\n"));
+            let mut list = attributes(line);
+            list.retain(|(name, _)| *name != "SUBTITLES");
+            list.push(("SUBTITLES", "\"farscreen\""));
+            result.push_str(&with_attributes(line, &list));
+        } else {
+            result.push_str(line);
+        }
+        result.push('\n');
+    }
+    result
+}
+
 /// What an address in a playlist leads to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
@@ -240,6 +266,17 @@ pub fn best_of(playlist: &str, base: &Url, max_height: u64) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adds_subtitles_from_elsewhere() {
+        let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,CODECS=\"a,b\"\nhigh\n#EXT-X-STREAM-INF:BANDWIDTH=5\nlow\n";
+        let made = with_captions(master, "http://a/m", "http://c/s");
+        let lines: Vec<_> = made.lines().collect();
+        assert!(lines[1].starts_with("#EXT-X-MEDIA:TYPE=SUBTITLES") && lines[1].ends_with("URI=\"http://c/s\""));
+        assert_eq!(lines[2], "#EXT-X-STREAM-INF:BANDWIDTH=9,CODECS=\"a,b\",SUBTITLES=\"farscreen\"");
+        assert_eq!((lines[3], lines[5], lines.len()), ("high", "low", 6));
+        assert!(with_captions("#EXTM3U\n#EXTINF:4,\n1.ts\n", "http://a/m", "http://c/s").ends_with("SUBTITLES=\"farscreen\"\nhttp://a/m\n"));
+    }
 
     const MASTER: &str = r#"#EXTM3U
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Ita",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE="ita",URI="ita?t=1"
