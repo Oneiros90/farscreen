@@ -145,6 +145,12 @@ impl Device {
         Ok((from_clock(&xml_text(&info, "RelTime")), from_clock(&xml_text(&info, "TrackDuration"))))
     }
 
+    /// The title that whoever started the video gave it.
+    pub fn title(&self) -> String {
+        let info = self.ask("GetMediaInfo", &[]).unwrap_or_default();
+        xml_text(&xml_text(&info, "CurrentURIMetaData"), "title")
+    }
+
     pub fn seek(&self, position: u64) -> Result<String> {
         self.ask("Seek", &[("Unit", "REL_TIME"), ("Target", &to_clock(position))])
     }

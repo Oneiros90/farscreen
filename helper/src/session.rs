@@ -98,14 +98,32 @@ struct Playing {
     duration: u64,
 }
 
-/// How the video is going, for the controls of the extension.
+/// How a video is going, for the controls of the extension.
 pub struct Status {
-    /// None while the device is busy, such as after a jump.
-    pub is_paused: Option<bool>,
+    /// playing, paused, idle, or busy, such as after a jump.
+    pub state: &'static str,
     pub position: u64,
     /// 0 when it is not known, as for live streams.
     pub duration: u64,
     pub can_seek: bool,
+    pub title: String,
+}
+
+impl Status {
+    /// What a device is doing, whoever told it to.
+    pub fn of(device: &Device) -> Result<Status> {
+        let state = match device.state()?.name.as_str() {
+            "PLAYING" => "playing",
+            "PAUSED_PLAYBACK" => "paused",
+            "STOPPED" | "NO_MEDIA_PRESENT" => "idle",
+            _ => "busy",
+        };
+        if state == "idle" {
+            return Ok(Status { state, position: 0, duration: 0, can_seek: false, title: String::new() });
+        }
+        let (position, duration) = device.position()?;
+        Ok(Status { state, position, duration, can_seek: duration > 0, title: String::new() })
+    }
 }
 
 #[derive(Default)]
@@ -431,33 +449,29 @@ impl Session {
 
     pub fn status(&self) -> Result<Status> {
         let playing = self.playing()?;
-        let state = self.device.state()?;
-        let (position, length) = self.device.position()?;
-        // Of a video being converted, the device can only guess the length.
-        let duration = if playing.can_seek && length > 0 { length } else { playing.duration };
-        let is_paused = match state.name.as_str() {
-            "PLAYING" => Some(false),
-            "PAUSED_PLAYBACK" => Some(true),
-            _ => None,
-        };
-        Ok(Status { is_paused, position, duration, can_seek: playing.can_seek && duration > 0 })
-    }
-
-    pub fn pause(&self) -> Result<()> {
-        self.playing()?;
-        self.device.pause().map(|_| ())
-    }
-
-    pub fn resume(&self) -> Result<()> {
-        self.playing()?;
-        self.device.resume().map(|_| ())
-    }
-
-    pub fn seek(&self, position: u64) -> Result<()> {
-        if !self.playing()?.can_seek {
-            return fail("this video cannot be moved");
+        let mut status = Status::of(&self.device)?;
+        if status.state == "idle" {
+            status.state = "busy"; // Until `watch` is sure that it is over
         }
-        self.device.seek(position).map(|_| ())
+        // Of a video being converted, the device can only guess the length.
+        if !playing.can_seek || status.duration == 0 {
+            status.duration = playing.duration;
+        }
+        status.can_seek = playing.can_seek && status.duration > 0;
+        Ok(status)
+    }
+
+    pub fn can_seek(&self) -> bool {
+        self.playing().is_ok_and(|playing| playing.can_seek)
+    }
+
+    /// Whether this is about a device, which may have changed its name or its address, but hardly both.
+    pub fn is_on(&self, id: &str, location: &str) -> bool {
+        self.device.id == id || self.device.location == location
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.cancelled.is_up()
     }
 
     pub fn stop(&self) {
@@ -568,6 +582,9 @@ mod tests {
                         "<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/c</controlURL></service>"
                     }
                     "GetTransportInfo" => "<CurrentTransportState>PAUSED_PLAYBACK</CurrentTransportState>",
+                    "GetMediaInfo" => {
+                        "<CurrentURIMetaData>&lt;DIDL-Lite&gt;&lt;dc:title&gt;Tom &amp;amp; Jerry&lt;/dc:title&gt;&lt;/DIDL-Lite&gt;</CurrentURIMetaData>"
+                    }
                     "GetPositionInfo" => "<TrackDuration>0:02:00</TrackDuration><RelTime>0:01:05</RelTime>",
                     _ => {
                         log.lock().unwrap().push(format!("{action} {}", crate::util::xml_text(&request, "Target")).trim().to_string());
@@ -584,21 +601,24 @@ mod tests {
     fn controls_what_is_playing() {
         let (device, told) = paused_device();
         let session = Session::new(device, Job::default());
-        assert!(session.status().is_err() && session.pause().is_err());
+        assert!(session.status().is_err() && !session.can_seek());
         *session.playing.lock().unwrap() = Some(Playing { can_seek: true, duration: 0 });
         let status = session.status().unwrap();
-        assert_eq!((status.is_paused, status.position, status.duration, status.can_seek), (Some(true), 65, 120, true));
-        session.resume().unwrap();
-        session.seek(75).unwrap();
-        session.pause().unwrap();
+        assert_eq!((status.state, status.position, status.duration, status.can_seek), ("paused", 65, 120, true));
+        session.device.resume().unwrap();
+        session.device.seek(75).unwrap();
+        session.device.pause().unwrap();
         // A converted video has the length that the site gave, if any, and cannot jump.
         *session.playing.lock().unwrap() = Some(Playing { can_seek: false, duration: 90 });
-        assert!(session.seek(10).is_err());
+        assert!(!session.can_seek());
         let status = session.status().unwrap();
         assert_eq!((status.duration, status.can_seek), (90, false));
         assert_eq!(*told.lock().unwrap(), ["Play", "Seek 0:01:15", "Pause"]);
         session.close();
-        assert!(session.status().is_err());
+        assert!(session.status().is_err() && session.is_over());
+        // What someone else plays has a title too.
+        let status = Status::of(&session.device).unwrap();
+        assert_eq!((status.state, status.can_seek, session.device.title().as_str()), ("paused", true, "Tom & Jerry"));
     }
 
     #[test]

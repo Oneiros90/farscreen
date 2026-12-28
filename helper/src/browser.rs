@@ -1,20 +1,28 @@
 //! Answers the extension. Each message is JSON after its length in four bytes.
 
+use crate::captions::read_part;
 use crate::device::{find, Device};
 use crate::log;
-use crate::session::{Job, Session};
+use crate::session::{Job, Session, Status};
 use crate::util::{fail, Result};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 #[derive(Default)]
 struct Host {
     devices: Mutex<HashMap<String, Device>>,
-    session: Mutex<Option<Arc<Session>>>,
+    /// One for each device in use.
+    sessions: Mutex<Vec<Arc<Session>>>,
+    turns: Mutex<HashMap<String, Arc<Turn>>>,
+}
+
+/// The requests to play on one device.
+#[derive(Default)]
+struct Turn {
     /// Goes up with every request to play or stop, so that an older one can tell it is outdated.
     latest: AtomicU64,
     starting: Mutex<()>,
@@ -58,18 +66,37 @@ pub fn run() {
             });
         });
     }
-    let session = host.session.lock().unwrap().take();
-    if let Some(session) = session {
+    let sessions = std::mem::take(&mut *host.sessions.lock().unwrap());
+    for session in sessions {
         session.close();
     }
 }
 
 impl Host {
-    fn session(&self) -> Result<Arc<Session>> {
-        self.session.lock().unwrap().clone().map_or_else(|| fail("nothing is playing"), Ok)
+    fn sessions(&self) -> MutexGuard<'_, Vec<Arc<Session>>> {
+        let mut sessions = self.sessions.lock().unwrap();
+        sessions.retain(|session| !session.is_over());
+        sessions
+    }
+
+    fn turn(&self, id: &str) -> Arc<Turn> {
+        self.turns.lock().unwrap().entry(id.to_string()).or_default().clone()
+    }
+
+    fn device(&self, id: &str, location: &str) -> Result<Device> {
+        if let Some(device) = self.devices.lock().unwrap().get(id) {
+            return Ok(device.clone());
+        }
+        // Remembered by the extension: ask it again, since it may have changed.
+        let device = Device::at(location)?;
+        self.devices.lock().unwrap().insert(id.to_string(), device.clone());
+        Ok(device)
     }
 
     fn answer(self: &Arc<Self>, message: &Value) -> Result<Value> {
+        let text = |name: &str| message["device"][name].as_str().unwrap_or("");
+        let (id, location) = (text("id"), text("location"));
+        let session = || self.sessions().iter().find(|session| session.is_on(id, location)).cloned();
         match message["type"].as_str() {
             Some("find") => {
                 let host = self.clone();
@@ -83,21 +110,38 @@ impl Host {
                     host.devices.lock().unwrap().insert(device.id.clone(), device);
                 });
             }
-            Some("play") => self.play(message)?,
-            Some("pause") => self.session()?.pause()?,
-            Some("resume") => self.session()?.resume()?,
-            Some("seek") => self.session()?.seek(message["position"].as_f64().unwrap_or(0.0) as u64)?,
+            Some("read") => {
+                let from = message["from"].as_u64().unwrap_or(0);
+                return Ok(read_part(message["path"].as_str().unwrap_or(""), from)?.into());
+            }
+            Some("play") => self.play(id, location, &message["video"])?,
+            Some("pause") => drop(self.device(id, location)?.pause()?),
+            Some("resume") => drop(self.device(id, location)?.resume()?),
+            Some("seek") => {
+                if session().is_some_and(|session| !session.can_seek()) {
+                    return fail("this video cannot be moved");
+                }
+                self.device(id, location)?.seek(message["position"].as_f64().unwrap_or(0.0) as u64)?;
+            }
             Some("status") => {
-                let status = self.session()?.status()?;
+                let status = match session() {
+                    Some(session) => session.status()?,
+                    None => {
+                        let device = self.device(id, location)?;
+                        let status = Status::of(&device)?;
+                        Status { title: if status.state == "idle" { String::new() } else { device.title() }, ..status }
+                    }
+                };
                 return Ok(json!({
-                    "paused": status.is_paused, "position": status.position, "duration": status.duration, "canSeek": status.can_seek,
+                    "state": status.state, "position": status.position, "duration": status.duration, "canSeek": status.can_seek,
+                    "title": status.title,
                 }));
             }
             Some("stop") => {
-                self.latest.fetch_add(1, Ordering::SeqCst);
-                let session = self.session.lock().unwrap().take();
-                if let Some(session) = session {
-                    session.stop();
+                self.turn(id).latest.fetch_add(1, Ordering::SeqCst);
+                match session() {
+                    Some(session) => session.stop(),
+                    None => self.device(id, location)?.stop(),
                 }
             }
             _ => return fail("unknown request"),
@@ -105,29 +149,25 @@ impl Host {
         Ok(Value::Null)
     }
 
-    fn play(&self, message: &Value) -> Result<()> {
-        let turn = self.latest.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut job = Job::from_message(&message["video"]);
-        let previous = self.session.lock().unwrap().take();
+    fn play(&self, id: &str, location: &str, video: &Value) -> Result<()> {
+        let turn = self.turn(id);
+        let mine = turn.latest.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut job = Job::from_message(video);
+        let previous = self.sessions().iter().find(|session| session.is_on(id, location)).cloned();
         if let Some(previous) = previous {
             if previous.job.url == job.url {
                 job.at = previous.position(); // The same video with other tracks goes on from there
             }
             previous.close();
         }
-        let _guard = self.starting.lock().unwrap();
-        if turn != self.latest.load(Ordering::SeqCst) {
+        let _guard = turn.starting.lock().unwrap();
+        if mine != turn.latest.load(Ordering::SeqCst) {
             return fail("cancelled");
         }
-        let known = self.devices.lock().unwrap().get(message["device"]["id"].as_str().unwrap_or("")).cloned();
-        let device = match known {
-            Some(device) => device,
-            // Remembered by the extension: ask it again, since it may have changed.
-            None => Device::at(message["device"]["location"].as_str().unwrap_or(""))?,
-        };
-        let session = Session::new(device, job);
-        *self.session.lock().unwrap() = Some(session.clone());
-        session.start(|| send(json!({ "type": "ended" }))).map(|_| ())
+        let session = Session::new(self.device(id, location)?, job);
+        self.sessions().push(session.clone());
+        let device = json!({ "id": id, "location": location });
+        session.start(move || send(json!({ "type": "ended", "device": device }))).map(|_| ())
     }
 }
 

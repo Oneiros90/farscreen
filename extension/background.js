@@ -8,8 +8,8 @@ const REFRESH_DELAY = 250; // ms
 const NEW_STREAM_AGE = 2000; // ms
 const HELPER = "farscreen";
 
-// tabId -> { streams, videos: Map(frameId -> [...]), frames, found, sent: Set of addresses, timer, starting: a device, failed,
-//            added: subtitles from elsewhere, { name, cues, delay: in seconds, isChosen } }
+// tabId -> { streams, videos: Map(frameId -> [...]), frames, found, sent: Set of addresses, timer,
+//            added: subtitles from elsewhere, { name, cues, delay: in seconds } }
 const tabs = new Map();
 
 function state(tabId) {
@@ -96,7 +96,6 @@ async function refresh(tabId) {
     updateIcon(tabId);
     return;
   }
-  const hadVideos = s.found.length > 0;
   const videos = [...s.videos].flatMap(([frameId, list]) => list.map((v) => ({ ...v, frameId })));
   const page = { frames, streams: s.streams, videos };
   s.frames = frames;
@@ -107,14 +106,13 @@ async function refresh(tabId) {
     s.found.push(...Detect.findSources(page).filter((v) => !known.has(v.url)));
   }
   show(tabId);
-  if (!hadVideos && s.found.length && popups.has(tabId)) search(tabId);
   Platform.save(tabId, s);
   updateIcon(tabId);
 }
 
 // While a video plays on a device, every page leads to its controls.
 function updateIcon(tabId) {
-  const isShown = !!playing || !!tabs.get(tabId)?.found.length;
+  const isShown = isPlaying() || !!tabs.get(tabId)?.found.length;
   Platform.showIcon(tabId, isShown)?.catch(() => {}); // The tab was closed
 }
 
@@ -127,6 +125,7 @@ async function updateIcons() {
 // The program that finds the devices and talks to them, which an extension cannot do.
 const helper = {
   port: null,
+  isMissing: false,
   calls: new Map(), // id -> { resolve, reject }
   lastId: 0,
 
@@ -143,7 +142,7 @@ const helper = {
     const port = browser.runtime.connectNative(HELPER);
     port.onMessage.addListener((message) => {
       if (message.type === "device") addDevice(message.device);
-      else if (message.type === "ended") setPlaying(null);
+      else if (message.type === "ended") setPlayback((devices.find((x) => isSame(x, message.device)) || message.device).id, null);
       else {
         const call = this.calls.get(message.id);
         this.calls.delete(message.id);
@@ -153,12 +152,13 @@ const helper = {
     });
     port.onDisconnect.addListener(() => {
       this.port = null;
-      setPlaying(null);
+      for (const id of players.keys()) setPlayback(id, null);
       // Firefox and Chrome report it each in its own place and words.
       const message = (port.error || browser.runtime.lastError)?.message;
-      const failure = Object.assign(new Error(message), { missing: /no such native application|native messaging host/i.test(message) });
-      for (const { reject } of this.calls.values()) reject(failure);
+      this.isMissing = /no such native application|native messaging host/i.test(message);
+      for (const { reject } of this.calls.values()) reject(new Error(message));
       this.calls.clear();
+      showAll();
     });
     this.port = port;
   },
@@ -168,8 +168,6 @@ const helper = {
 
 const MAX_DEVICES = 20;
 let devices = []; // The last one used comes first
-let playing = null; // The device in use
-let playback = null; // Its video, once it plays: { title, paused, position, duration, canSeek, time: when it was there }
 let searching = false;
 let preferred = {}; // The last audio and subtitles chosen by hand, for the next episode
 
@@ -185,30 +183,26 @@ const remember = () => browser.storage.local.set({ devices, preferred });
 function addDevice(device) {
   const at = devices.findIndex((x) => isSame(x, device));
   if (at < 0) devices.push(device);
-  else devices[at] = device;
+  else {
+    const { id } = devices[at];
+    if (id !== device.id && players.has(id)) {
+      players.set(device.id, players.get(id));
+      players.delete(id);
+    }
+    devices[at] = device;
+  }
   device.found = true;
   showAll();
 }
 
-// While searching, those of the last time too. The one in use may be too busy to answer.
-const shownDevices = () => devices.filter((device) => searching || device.found || device.id === playing?.id);
+// While searching, those of the last time too. One in use may be too busy to answer.
+const shownDevices = () => devices.filter((device) => searching || device.found || isInUse(device.id));
 
-function setPlaying(device, video = null) {
-  playing = device;
-  playback = video;
-  updateIcons();
-  showAll();
-  if (playing) return;
-  // Nothing is left to show on a page without videos.
-  for (const [tabId, popup] of popups) {
-    if (!state(tabId).found.length) popup.postMessage({ close: true });
-  }
-}
-
-async function search(tabId) {
+async function search() {
   if (searching) return;
   await remembered;
   searching = true;
+  helper.isMissing = false; // It may have been installed since
   for (const device of devices) device.found = false;
   showAll();
   try {
@@ -217,179 +211,286 @@ async function search(tabId) {
     devices.splice(MAX_DEVICES);
     remember();
   } catch (error) {
-    if (error.missing) openPage(tabId, "missing.html");
-    else console.error(error);
+    console.error(error);
   }
   searching = false;
   showAll();
 }
 
-async function openPage(tabId, url) {
-  popups.get(tabId)?.postMessage({ close: true });
-  const { index } = await browser.tabs.get(tabId);
-  browser.tabs.create({ url, index: index + 1, openerTabId: tabId });
-}
-
-async function play(tabId, { url, device: deviceId, audio, subtitles }) {
-  const s = state(tabId);
-  const device = devices.find((x) => x.id === deviceId);
-  const video = s.found.find((v) => v.url === url);
-  if (!device || !video) return;
-  Object.assign(s, { starting: deviceId, failed: false });
-  playback = null; // The helper drops the last one at once
-  showAll();
-  const { title } = await browser.tabs.get(tabId);
-  const added = subtitles === ADDED && s.added;
-  try {
-    await helper.call("play", {
-      device: { id: device.id, location: device.location },
-      video: {
-        url: Detect.sendable(url), kind: video.kind, duration: video.duration, title, audio,
-        subtitles: added ? "" : subtitles, captions: added ? Captions.delayed(added.cues, added.delay) : [],
-        referer: Detect.refererOf(url, s), userAgent: navigator.userAgent,
-      },
-    });
-    // The search may have described it anew in the meantime.
-    const used = devices.find((x) => isSame(x, device)) || device;
-    devices = [used, ...devices.filter((x) => x !== used)];
-    remember();
-    setPlaying(used, { title, paused: false, position: 0, duration: video.duration || 0, canSeek: false, time: Date.now() });
-    askSoon(0);
-    tell(tabId, { type: "pause" });
-    popups.get(tabId)?.postMessage({ close: true });
-  } catch (error) {
-    console.error(error);
-    s.failed = true;
-    setPlaying(null);
-  }
-  s.starting = null;
-  s.sent.add(url);
-  refreshSoon(tabId);
-}
-
-function stop() {
-  helper.call("stop").catch(console.error);
-  setPlaying(null);
-}
-
-// ---------- The controls ----------
+// ---------- What each device is playing ----------
 
 const ASK_DELAY = 2000; // ms, also what a device gets to obey before it is asked how it is going
-let lastAsked = 0; // Goes up to ignore the answers that a command has made old
-let askTimer = 0;
-let wanted = {}; // What the user asked for and the device has not been told yet
-let commanding = false;
 
-function updatePlayback(change) {
-  playback = { ...playback, ...change, time: Date.now() };
-  // Only this, because the lists drawn again would lose the click or the focus on them.
-  for (const popup of popups.values()) popup.postMessage({ playback: shownPlayback() });
+// The ID of a device -> {
+//   playback: { title, paused, position, duration, canSeek, time: when it was there, source: null when it comes from elsewhere },
+//   starting: a source, failed,
+//   wanted: what the user asked for and the device has not been told yet, commanding,
+//   timer, lastAsked: goes up to ignore the answers that a command has made old }
+// A source is a video of a tab, with its title, what was chosen for it, and what the helper needs.
+const players = new Map();
+
+function playerOf(id) {
+  if (!players.has(id)) players.set(id, { playback: null, starting: null, failed: false, wanted: {}, commanding: false, timer: 0, lastAsked: 0 });
+  return players.get(id);
 }
 
-const shownPlayback = () => playback && { ...playback, device: playing.name };
+const isInUse = (id) => !!(players.get(id)?.playback?.source || players.get(id)?.starting);
+const isPlaying = () => [...players.values()].some((player) => player.playback?.source);
+const addressOf = (id) => {
+  const { location } = devices.find((device) => device.id === id) || {};
+  return { device: { id, location } };
+};
 
-// Asks the device how the video is going, for as long as someone is looking.
-function askSoon(delay) {
-  clearTimeout(askTimer);
-  askTimer = setTimeout(ask, delay, ++lastAsked);
+function setPlayback(id, playback) {
+  const player = playerOf(id);
+  const wasPlaying = isPlaying();
+  player.playback = playback && { ...playback, time: Date.now() };
+  if (isPlaying() !== wasPlaying) updateIcons();
+  showPlayer(id);
 }
 
-async function ask(turn) {
-  if (!playback || !popups.size) return;
-  const { answer } = await helper.call("status").catch(() => ({})); // It may be too busy to answer
-  if (turn !== lastAsked || !playback) return;
-  // Halfway through a jump, the position is still the old one.
-  if (answer && answer.paused !== null) updatePlayback(answer);
-  askSoon(ASK_DELAY);
+// Asks a device how it is going, for as long as someone is looking.
+function askSoon(id, delay) {
+  const player = playerOf(id);
+  clearTimeout(player.timer);
+  player.timer = setTimeout(ask, delay, id, ++player.lastAsked);
+}
+
+async function ask(id, turn) {
+  const player = playerOf(id);
+  if (player.starting || ![...popups.values()].some((popup) => popup.device === id)) return;
+  const { answer } = await helper.call("status", addressOf(id)).catch(() => ({})); // It may be off, or too busy to answer
+  if (turn !== player.lastAsked) return;
+  if (answer?.state === "idle") {
+    if (player.playback) setPlayback(id, null);
+  } else if (answer && answer.state !== "busy") { // Halfway through a jump, the position is still the old one
+    const { state, position, duration, canSeek } = answer;
+    const source = player.playback?.source || null;
+    const title = source?.title || answer.title || "Video";
+    setPlayback(id, { title, source, paused: state === "paused", position, duration, canSeek });
+  }
+  askSoon(id, ASK_DELAY);
 }
 
 // Shows the change at once, then tells the device. Of many changes in a hurry, only the last one counts.
-async function command(change) {
+async function command(id, change) {
+  const player = playerOf(id);
+  const { playback } = player;
   if (!playback) return;
   const position = playback.position + (playback.paused ? 0 : (Date.now() - playback.time) / 1000);
-  updatePlayback({ position, ...change });
-  Object.assign(wanted, change);
-  clearTimeout(askTimer);
-  lastAsked++;
-  if (commanding) return;
-  commanding = true;
-  while (playback && Object.keys(wanted).length) {
-    const next = wanted;
-    wanted = {};
+  setPlayback(id, { ...playback, position, ...change });
+  Object.assign(player.wanted, change);
+  clearTimeout(player.timer);
+  player.lastAsked++;
+  if (player.commanding) return;
+  player.commanding = true;
+  while (player.playback && Object.keys(player.wanted).length) {
+    const next = player.wanted;
+    player.wanted = {};
     try {
-      if ("position" in next) await helper.call("seek", { position: next.position });
-      if ("paused" in next) await helper.call(next.paused ? "pause" : "resume");
+      if ("position" in next) await helper.call("seek", { ...addressOf(id), position: next.position });
+      if ("paused" in next) await helper.call(next.paused ? "pause" : "resume", addressOf(id));
     } catch (error) {
       console.error(error);
     }
   }
-  wanted = {};
-  commanding = false;
-  askSoon(ASK_DELAY);
+  player.wanted = {};
+  player.commanding = false;
+  askSoon(id, ASK_DELAY);
+}
+
+function stop(id) {
+  const player = playerOf(id);
+  clearTimeout(player.timer);
+  player.lastAsked++;
+  helper.call("stop", addressOf(id)).catch(console.error);
+  setPlayback(id, null);
+  askSoon(id, ASK_DELAY);
+}
+
+// ---------- Sources ----------
+
+const ADDED = "added"; // Stands for the subtitles from elsewhere among those of the video
+
+// The videos of the tab, then those that devices are playing from other tabs.
+function sourcesOf(tabId) {
+  const s = state(tabId);
+  const own = s.found.map((video) => ({ ...video, added: s.added }));
+  const others = [...players.values()].map((player) => player.playback?.source).filter(Boolean);
+  return own.concat(others.filter((source, i) =>
+    !own.some((video) => video.url === source.url) && others.findIndex((x) => x.url === source.url) === i));
+}
+
+const MAX_SUBTITLES = 5 * 1024 * 1024; // bytes
+
+// The content of a file, which only the helper can read.
+async function readFile(path) {
+  let text = "";
+  for (;;) {
+    const { answer } = await helper.call("read", { path, from: text.length });
+    text += answer;
+    if (!answer || text.length > MAX_SUBTITLES) return Uint8Array.from(text, (byte) => byte.charCodeAt(0));
+  }
+}
+
+async function readAddress(url) {
+  const answer = await fetch(url, { credentials: "omit" });
+  if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
+
+// Takes the subtitles at a path or at a web address.
+async function readSubtitles(place) {
+  const isAddress = /^https?:\/\//i.test(place);
+  const data = await (isAddress ? readAddress(place) : readFile(place));
+  const cues = data.length > MAX_SUBTITLES ? [] : Captions.parse(Captions.decode(data, browser.i18n.getUILanguage()));
+  if (!cues.length) throw new Error("not subtitles");
+  let name = (isAddress ? new URL(place).pathname : place.replace(/["']$/, "")).split(/[/\\]/).pop() || place;
+  if (/^\w+:\/\//.test(place)) try { name = decodeURIComponent(name); } catch { /* Shown as it is */ }
+  return { name, cues, delay: 0 };
+}
+
+async function addSubtitles(tabId, url, place) {
+  const answer = (outcome) => popups.get(tabId)?.port.postMessage({ subtitles: { url, outcome } });
+  let added;
+  try {
+    added = await readSubtitles(place.trim());
+  } catch (error) {
+    console.error(error);
+    answer("unreadable");
+    return;
+  }
+  answer("added");
+  const s = state(tabId);
+  if (s.found.some((video) => video.url === url)) {
+    s.added = added;
+    Platform.save(tabId, s);
+  } else {
+    const source = sourcesOf(tabId).find((x) => x.url === url);
+    if (source) source.added = added;
+  }
+  show(tabId);
+}
+
+async function play(tabId, { device: id, url, audio, subtitles, delay, prefer }) {
+  const s = state(tabId);
+  const found = sourcesOf(tabId).find((x) => x.url === url);
+  const device = devices.find((x) => x.id === id);
+  if (!device || !found) return;
+  Object.assign(preferred, prefer);
+  const isOwn = s.found.some((video) => video.url === url);
+  const source = { ...found, audioId: audio, subtitlesId: subtitles, added: found.added && { ...found.added, delay } };
+  if (isOwn) {
+    const { title } = await browser.tabs.get(tabId);
+    Object.assign(source, { tabId, title, referer: Detect.refererOf(url, s) });
+    s.added = source.added;
+  }
+  const player = playerOf(id);
+  Object.assign(player, { starting: source, failed: false });
+  clearTimeout(player.timer);
+  player.lastAsked++;
+  setPlayback(id, null); // The helper drops the last one at once
+  const { added } = source;
+  const isAdded = subtitles === ADDED && added;
+  let failure = null;
+  try {
+    await helper.call("play", {
+      device: { id, location: device.location },
+      video: {
+        url: Detect.sendable(url), kind: source.kind, duration: source.duration, title: source.title, audio,
+        subtitles: isAdded ? "" : subtitles, captions: isAdded ? Captions.delayed(added.cues, added.delay) : [],
+        referer: source.referer, userAgent: navigator.userAgent,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    failure = error;
+  }
+  if (isOwn) {
+    s.sent.add(url);
+    refreshSoon(tabId);
+  }
+  if (player.starting !== source) return; // Another one has taken its place
+  Object.assign(player, { starting: null, failed: !!failure });
+  // The search may have described it anew in the meantime.
+  const used = devices.find((x) => isSame(x, device)) || device;
+  if (failure) {
+    setPlayback(used.id, null);
+    return;
+  }
+  devices = [used, ...devices.filter((x) => x !== used)];
+  remember();
+  setPlayback(used.id, { title: source.title, source, paused: false, position: 0, duration: source.duration || 0, canSeek: false });
+  askSoon(used.id, 0);
+  tell(source.tabId, { type: "pause" });
 }
 
 // ---------- The popup ----------
 
-const ADDED = "added"; // Stands for the subtitles from elsewhere among those of the video
-const popups = new Map(); // tabId -> port
+const popups = new Map(); // tabId -> { port, device: the ID of the one it shows, isChosen: by hand }
+
+const withoutCues = (source) => source && { ...source, added: source.added && { ...source.added, cues: undefined } };
+
+function shownPlayer(id) {
+  const { playback = null, starting = null, failed = false } = players.get(id) || {};
+  return { playback: playback && { ...playback, source: withoutCues(playback.source) }, starting: withoutCues(starting), failed };
+}
+
+// The one chosen by hand, or else one that is playing, or else the last one used.
+function pickDevice(popup) {
+  const shown = shownDevices();
+  if (popup.isChosen && shown.some((device) => device.id === popup.device)) return;
+  const { id = null } = shown.find((device) => isInUse(device.id)) || shown[0] || {};
+  if (id === popup.device) return;
+  popup.device = id;
+  if (id) askSoon(id, 0);
+}
 
 function show(tabId) {
+  const popup = popups.get(tabId);
+  if (!popup) return;
+  pickDevice(popup);
   const s = state(tabId);
-  popups.get(tabId)?.postMessage({
-    videos: s.found, retry: wasSent(s), failed: !!s.failed, starting: s.starting, devices: shownDevices(), playing: playing?.id, searching, preferred,
-    playback: shownPlayback(), added: s.added && { ...s.added, cues: undefined },
+  popup.port.postMessage({
+    isMissing: helper.isMissing, devices: shownDevices(), searching, device: popup.device, player: shownPlayer(popup.device),
+    sources: sourcesOf(tabId).map(withoutCues), preferred,
   });
-}
-
-function prefer(tabId, tracks) {
-  const { added } = state(tabId);
-  if (added && "subtitles" in tracks) {
-    added.isChosen = tracks.subtitles === ADDED;
-    Platform.save(tabId, state(tabId));
-    if (added.isChosen) return; // They are of this video only
-  }
-  Object.assign(preferred, tracks);
-  remember();
-}
-
-function setDelay(tabId, delay) {
-  const s = state(tabId);
-  if (!s.added) return;
-  s.added.delay = delay;
-  Platform.save(tabId, s);
 }
 
 function showAll() {
   for (const tabId of popups.keys()) show(tabId);
 }
 
+// Only what changes while a video plays.
+function showPlayer(id) {
+  for (const popup of popups.values()) {
+    if (popup.device === id) popup.port.postMessage({ player: shownPlayer(id) });
+  }
+}
+
 function onConnect(port) {
   const tabId = Number(port.name);
-  popups.set(tabId, port);
-  state(tabId).failed = false;
+  const popup = { port, device: null, isChosen: false };
+  popups.set(tabId, popup);
+  for (const player of players.values()) player.failed = false;
   port.onDisconnect.addListener(() => {
-    if (popups.get(tabId) === port) popups.delete(tabId);
+    if (popups.get(tabId) === popup) popups.delete(tabId);
   });
   port.onMessage.addListener((message) => {
-    if (message.type === "play") play(tabId, message);
-    else if (message.type === "prefer") prefer(tabId, message.tracks);
-    else if (message.type === "delay") setDelay(tabId, message.delay);
-    else if (message.type === "add") openPage(tabId, `subtitles.html?tab=${tabId}`);
-    else if (message.type === "command") command(message.change);
-    else if (message.type === "stop") stop();
+    if (message.type === "look") {
+      Object.assign(popup, { device: message.device, isChosen: true });
+      show(tabId);
+      askSoon(message.device, 0);
+    } else if (message.type === "play") play(tabId, message);
+    else if (message.type === "command") command(message.device, message.change);
+    else if (message.type === "stop") stop(message.device);
+    else if (message.type === "subtitles") addSubtitles(tabId, message.url, message.place);
   });
-  show(tabId);
-  if (state(tabId).found.length) search(tabId);
-  askSoon(0);
+  remembered.then(() => show(tabId));
+  search();
 }
 
 function onMessage(message, sender) {
-  if (message.type === "subtitles" && sender.url?.startsWith(browser.runtime.getURL(""))) {
-    const { tabId, name, cues } = message;
-    if (!tabs.has(tabId)) return;
-    state(tabId).added = { name, cues, delay: 0, isChosen: true };
-    refreshSoon(tabId);
-  }
   if (message.type !== "videos") return;
   state(sender.tab.id).videos.set(sender.frameId, message.videos);
   refreshSoon(sender.tab.id);

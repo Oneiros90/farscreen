@@ -1,65 +1,43 @@
-// What the icon opens: the devices, and the videos when the page has more than one.
+// What the icon opens: the device, the controls of what it plays, and the choice of what to play.
 "use strict";
+
+const $ = (selector) => document.querySelector(selector);
+const message = (name) => browser.i18n.getMessage(name);
+let port;
+let view; // What the background script says: see `show` there
 
 function clock(total) {
   const pad = (n) => String(n).padStart(2, "0");
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor(total / 60) % 60;
-  const seconds = pad(total % 60);
+  const seconds = pad(Math.floor(total % 60));
   return hours ? `${hours}:${pad(minutes)}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-// A name, and a line that tells videos with similar names apart.
-function describe({ url, kind, name, height, duration }) {
-  const { hostname, pathname, search } = new URL(url);
-  if (kind === "page") return [name, hostname + pathname + search];
-  let file = pathname.split("/").filter(Boolean).pop() || hostname;
-  try { file = decodeURIComponent(file); } catch { /* Shown as it is */ }
-  const details = [kind !== "file" && kind.toUpperCase(), duration && clock(duration), height && `${height}p`, hostname];
-  return [file, details.filter(Boolean).join(" · ")];
+const post = (type, more) => port.postMessage({ type, device: view.device, ...more });
+
+// ---------- The device ----------
+
+// Changes only what is different, so that a device that turns up does not close the menu.
+function renderDevices() {
+  const { devices, searching, device } = view;
+  const menu = $("#device");
+  for (const option of [...menu.options]) {
+    if (!devices.some(({ id }) => id === option.value)) option.remove();
+  }
+  for (const { id, name, model } of devices) {
+    const option = [...menu.options].find((x) => x.value === id) || menu.appendChild(new Option("", id));
+    if (option.text !== name) option.text = name;
+    option.title = model;
+  }
+  if (menu.value !== device) menu.value = device;
+  $("#devices").hidden = !devices.length;
+  $("#none").hidden = searching || devices.length > 0;
 }
 
-function row(lines, onClick) {
-  const item = document.createElement("li");
-  const button = document.createElement("button");
-  button.append(...lines.map((text) => {
-    const line = document.createElement("span");
-    line.dir = "auto";
-    line.textContent = text;
-    return line;
-  }));
-  button.addEventListener("click", onClick);
-  item.append(button);
-  return { item, button };
-}
+$("#device").onchange = ({ target }) => port.postMessage({ type: "look", device: target.value });
 
-const $ = (selector) => document.querySelector(selector);
-let port;
-let view;
-let chosen; // The address of the video to play
-let listed; // The address of the video whose tracks are in the menus
-
-function videoRow(video) {
-  const { item, button } = row(describe(video), () => {
-    chosen = video.url;
-    render();
-  });
-  button.title = video.url;
-  button.setAttribute("aria-pressed", video.url === chosen);
-  return item;
-}
-
-function deviceRow(device) {
-  const { item, button } = row([device.name, device.model], () => port.postMessage({
-    type: "play", url: chosen, device: device.id, audio: $("#audio").value, subtitles: $("#subtitles").value,
-  }));
-  button.disabled = !!view.starting;
-  button.setAttribute("aria-busy", view.starting === device.id);
-  button.setAttribute("aria-current", view.playing === device.id && !view.starting);
-  return item;
-}
-
-// ---------- The controls of the video that is playing ----------
+// ---------- The controls ----------
 
 const JUMP = 10; // seconds
 const PLAY = "M8 5v14l11-7z";
@@ -70,21 +48,22 @@ let isDragging = false;
 
 function command(change) {
   // Shown at once, so that the next click starts from here.
-  view.playback = { ...view.playback, position: currentPosition(), ...change, time: Date.now() };
+  view.player.playback = { ...view.player.playback, position: currentPosition(), ...change, time: Date.now() };
   renderPlayer();
-  port.postMessage({ type: "command", change });
+  post("command", { change });
 }
 
 // The device tells where it is only now and then: in between, time passes by itself.
 function currentPosition() {
-  const { position, duration, paused, time } = view.playback;
+  if (!view?.player.playback) return 0;
+  const { position, duration, paused, time } = view.player.playback;
   const now = Math.floor(position + (paused ? 0 : (Date.now() - time) / 1000));
   return duration ? Math.min(now, duration) : now;
 }
 
 function jump(seconds) {
   // Not to the very end, where the device would stop.
-  const last = Math.max(0, view.playback.duration - 1);
+  const last = Math.max(0, view.player.playback.duration - 1);
   command({ position: Math.min(Math.max(0, currentPosition() + seconds), last) });
 }
 
@@ -94,25 +73,31 @@ function label(button, text) {
 }
 
 function renderTime() {
-  if (!view?.playback) return;
   if (!isDragging) slider.value = currentPosition();
-  elapsed.textContent = clock(Number(slider.value));
+  // Without a length, as for live streams, the slider stays at the beginning.
+  elapsed.textContent = clock(isDragging ? Number(slider.value) : currentPosition());
   slider.setAttribute("aria-valuetext", `${elapsed.textContent} / ${total.textContent}`);
 }
 
 function renderPlayer() {
-  const { playback } = view;
-  $("#player").hidden = !playback;
-  if (!playback) return;
-  const { title, device, paused, duration, canSeek } = playback;
-  $("#player h1").textContent = $("#player h1").title = title;
-  $("#player p").textContent = device;
+  const { playback, starting, failed } = view.player;
+  const source = $("#source");
+  const title = (starting || playback)?.title;
+  $("#source span").textContent = title || message("chooseSource");
+  source.title = title || "";
+  source.classList.toggle("main", !title);
+  source.disabled = !view.device || !view.sources.length;
+  $("#failed").hidden = !failed;
+  // The device in use can still be looked at during a search.
+  $("#timeline").classList.toggle("busy", !!starting || (view.searching && !playback));
+  const { paused = true, duration = 0, canSeek = false } = playback || {};
   $("#toggle path").setAttribute("d", paused ? PLAY : PAUSE);
-  label($("#toggle"), browser.i18n.getMessage(paused ? "resume" : "pause"));
-  $("#timeline").hidden = !duration;
+  label($("#toggle"), message(paused ? "resume" : "pause"));
+  $("#toggle").disabled = $("#stop").disabled = !playback;
   $("#back").disabled = $("#forward").disabled = slider.disabled = !canSeek;
-  slider.max = duration;
-  total.textContent = clock(duration);
+  if (!canSeek) isDragging = false;
+  slider.max = duration || 1;
+  total.textContent = duration ? clock(duration) : "–:––";
   renderTime();
 }
 
@@ -120,12 +105,13 @@ function startPlayer() {
   const seconds = new Intl.NumberFormat(browser.i18n.getUILanguage(), { style: "unit", unit: "second", unitDisplay: "long", signDisplay: "always" });
   label($("#back"), seconds.format(-JUMP));
   label($("#forward"), seconds.format(JUMP));
-  label($("#stop"), browser.i18n.getMessage("stop"));
+  label($("#stop"), message("stop"));
   $("#back").onclick = () => jump(-JUMP);
   $("#forward").onclick = () => jump(JUMP);
-  $("#toggle").onclick = () => command({ paused: !view.playback.paused });
-  $("#stop").onclick = () => port.postMessage({ type: "stop" });
-  slider.setAttribute("aria-labelledby", "title");
+  $("#toggle").onclick = () => command({ paused: !view.player.playback.paused });
+  $("#stop").onclick = () => post("stop");
+  $("#source").onclick = openDialog;
+  slider.setAttribute("aria-labelledby", "source");
   slider.oninput = () => {
     isDragging = true;
     renderTime();
@@ -138,80 +124,192 @@ function startPlayer() {
   setInterval(renderTime, 500);
 }
 
-// ---------- The choice ----------
+// ---------- The choice of what to play ----------
 
 const ADDED = "added"; // The subtitles from elsewhere
 const ADD = "add"; // The choice that asks for them
 const CAN_ADD = ["hls", "file"]; // The others have to be converted, and lose them
 
-function fillMenu(kind, tracks) {
-  const added = kind === "subtitles" && view.added?.isChosen && ADDED;
-  const wanted = [added, view.preferred[kind], tracks.find((t) => t.selected)?.id].find((id) => id === "" || tracks.some((t) => t.id === id));
+let chosen; // The address of the video
+let listed; // What the list and the menus are about
+let touched; // The tracks chosen by hand
+let justAdded;
+
+const sourceOf = (url) => view.sources.find((source) => source.url === url);
+const currentSource = () => view.player.starting || view.player.playback?.source;
+
+// A name, and a line that tells videos with similar names apart.
+function describe({ url, kind, name, height, duration, title }) {
+  const { hostname, pathname, search } = new URL(url);
+  if (kind === "page") return [title || name, hostname + pathname + search];
+  let file = pathname.split("/").filter(Boolean).pop() || hostname;
+  try { file = decodeURIComponent(file); } catch { /* Shown as it is */ }
+  const details = [kind !== "file" && kind.toUpperCase(), duration && clock(duration), height && `${height}p`, hostname];
+  return [title || file, details.filter(Boolean).join(" · ")];
+}
+
+function sourceRow(source) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.append(...describe(source).map((text) => {
+    const line = document.createElement("span");
+    line.dir = "auto";
+    line.textContent = text;
+    return line;
+  }));
+  button.title = source.url;
+  button.dataset.url = source.url;
+  button.onclick = () => {
+    if (chosen === source.url) return;
+    chosen = source.url;
+    justAdded = false;
+    renderDialog();
+  };
+  item.append(button);
+  return item;
+}
+
+function fillMenu(kind, tracks, ...wishes) {
   const menu = $("#" + kind);
+  const wanted = [...wishes, tracks.find((t) => t.selected)?.id].find((id) => id === "" || tracks.some((t) => t.id === id));
   menu.replaceChildren(...tracks.map(({ id, name }) => new Option(name, id, false, id === wanted)));
-  menu.onchange = () => {
-    if (menu.value === ADD) port.postMessage({ type: "add" });
-    else port.postMessage({ type: "prefer", tracks: { [kind]: menu.value } });
-    renderDelay();
+}
+
+function renderTracks() {
+  const source = sourceOf(chosen);
+  const { audio = [], subtitles = [], added, kind } = source;
+  const current = currentSource()?.url === chosen ? currentSource() : null;
+  fillMenu("audio", audio, touched.audio, current?.audioId, view.preferred.audio);
+  const tracks = [{ id: "", name: message("off") }, ...subtitles];
+  if (CAN_ADD.includes(kind)) {
+    if (added) tracks.push({ id: ADDED, name: added.name });
+    tracks.push({ id: ADD, name: message("addSubtitles") + "…" });
+  }
+  fillMenu("subtitles", tracks, justAdded ? ADDED : touched.subtitles, current?.subtitlesId, added && ADDED, view.preferred.subtitles);
+  $("#delay").value = added?.delay ?? 0;
+  $("#audio").parentElement.hidden = audio.length < 2;
+  $("#subtitles").parentElement.hidden = tracks.length < 2;
+}
+
+function renderSubtitles() {
+  const { value } = $("#subtitles");
+  $("#adding").hidden = value !== ADD;
+  $("#delay").parentElement.hidden = value !== ADDED;
+  $("#apply").disabled = value === ADD;
+}
+
+// The menus are filled only when what they are about changes, so that nothing closes them or undoes a choice.
+function renderDialog() {
+  if ($("#dialog").hidden) return;
+  if (!sourceOf(chosen)) chosen = view.sources[0]?.url;
+  if (!chosen) {
+    closeDialog();
+    return;
+  }
+  const list = $("#dialog ul");
+  const sources = JSON.stringify(view.sources);
+  if (list.dataset.sources !== sources) {
+    list.dataset.sources = sources;
+    list.replaceChildren(...view.sources.map(sourceRow));
+  }
+  for (const button of list.querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.url === chosen);
+  const about = JSON.stringify([chosen, sourceOf(chosen).added?.name, justAdded]);
+  if (listed !== about) {
+    listed = about;
+    renderTracks();
+    renderSubtitles();
+  }
+}
+
+function openDialog() {
+  port.postMessage({ type: "look", device: view.device }); // It must not change now
+  chosen = currentSource()?.url;
+  listed = null;
+  touched = {};
+  justAdded = false;
+  $("main").hidden = true;
+  $("#dialog").hidden = false;
+  $("#unreadable").hidden = true;
+  renderDialog();
+  $("#dialog [aria-pressed=true]")?.focus();
+}
+
+function closeDialog() {
+  $("#dialog").hidden = true;
+  $("main").hidden = false;
+  $("#source").focus();
+}
+
+// How it went with those asked for. The list with them comes right after.
+function onSubtitles({ url, outcome }) {
+  $("#adding button").disabled = false;
+  $("#unreadable").hidden = outcome === "added";
+  if (outcome !== "added" || url !== chosen) return;
+  $("#place").value = "";
+  justAdded = true;
+  listed = null; // Even if the name is the same
+}
+
+function startDialog() {
+  for (const kind of ["audio", "subtitles"]) {
+    $("#" + kind).onchange = ({ target }) => {
+      if (![ADD, ADDED].includes(target.value)) touched[kind] = target.value;
+      else delete touched[kind];
+      renderSubtitles();
+    };
+  }
+  $("#adding form").onsubmit = (event) => {
+    event.preventDefault();
+    $("#unreadable").hidden = true;
+    $("#adding button").disabled = true;
+    post("subtitles", { url: chosen, place: $("#place").value });
+  };
+  $("#cancel").onclick = closeDialog;
+  $("#apply").onclick = () => {
+    post("play", {
+      url: chosen, audio: $("#audio").value, subtitles: $("#subtitles").value, delay: $("#delay").valueAsNumber || 0, prefer: touched,
+    });
+    closeDialog();
   };
 }
 
-function renderDelay() {
-  $("#delay").parentElement.hidden = $("#subtitles").value !== ADDED;
+// ---------- Without the helper ----------
+
+const RELEASE = "https://github.com/Oneiros90/farscreen/releases/latest/download/farscreen";
+const INSTALL = navigator.platform.startsWith("Win")
+  // Without variables, which PowerShell and the old prompt would read differently.
+  ? `powershell -c "cd ([IO.Path]::GetTempPath()); irm ${RELEASE}-Windows-x86_64.exe -OutFile farscreen.exe; .\\farscreen.exe install"`
+  : `curl -fsSLo /tmp/farscreen ${RELEASE}-$(uname -s)-$(uname -m) && chmod +x /tmp/farscreen && /tmp/farscreen install`;
+
+$("#copy code").textContent = INSTALL;
+$("#copy").onclick = async () => {
+  await navigator.clipboard.writeText(INSTALL);
+  $("#copy small").textContent = message("copied");
+};
+
+// Nothing else works without it, so how to install it takes the place of everything.
+function renderMissing() {
+  $("#missing").hidden = !view.isMissing;
+  $("main").hidden = view.isMissing || !$("#dialog").hidden;
+  if (view.isMissing) $("#dialog").hidden = true;
 }
 
-function subtitleTracks({ kind, subtitles = [] }) {
-  const message = (name) => browser.i18n.getMessage(name);
-  const tracks = [{ id: "", name: message("off") }, ...subtitles];
-  if (!CAN_ADD.includes(kind)) return tracks;
-  if (view.added) tracks.push({ id: ADDED, name: view.added.name });
-  return [...tracks, { id: ADD, name: message("addSubtitles") + "…" }];
-}
-
-// The menus are filled once per video, so that a device that turns up does not close them.
-function renderTracks() {
-  if (listed === chosen) return;
-  listed = chosen;
-  const video = view.videos.find((v) => v.url === chosen) || {};
-  const { audio = [] } = video;
-  const subtitles = subtitleTracks(video);
-  fillMenu("audio", audio);
-  fillMenu("subtitles", subtitles);
-  $("#delay").value = view.added?.delay ?? 0;
-  renderDelay();
-  $("#audio").parentElement.hidden = audio.length < 2;
-  $("#subtitles").parentElement.hidden = subtitles.length < 2;
-  $("#tracks").hidden = audio.length < 2 && subtitles.length < 2;
-}
-
-function render() {
-  const { videos, devices, retry, failed, starting, searching } = view;
-  if (!videos.some((v) => v.url === chosen)) chosen = videos[0]?.url;
-  renderPlayer();
-  $("#devices").hidden = !videos.length;
-  $("#videos").hidden = videos.length < 2;
-  $("#videos h1").textContent = browser.i18n.getMessage(retry ? "retryTitle" : "chooseTitle");
-  $("#videos ul").replaceChildren(...videos.map(videoRow));
-  renderTracks();
-  $("#devices ul").replaceChildren(...devices.map(deviceRow));
-  $("#none").hidden = searching || devices.length > 0;
-  $("#failed").hidden = !failed || !!starting;
-  $("progress").hidden = !searching && !starting;
-}
+// ---------- All together ----------
 
 startPlayer();
-$("#delay").oninput = () => port.postMessage({ type: "delay", delay: $("#delay").valueAsNumber || 0 });
+startDialog();
 (async () => {
   const [{ id }] = await browser.tabs.query({ active: true, currentWindow: true });
   port = browser.runtime.connect({ name: String(id) });
-  port.onMessage.addListener((message) => {
-    if (message.close) {
-      window.close();
+  port.onMessage.addListener((news) => {
+    if (news.subtitles) {
+      onSubtitles(news.subtitles);
       return;
     }
-    const isPlayback = Object.keys(message).join() === "playback";
-    view = { ...view, ...message };
-    if (isPlayback) renderPlayer();
-    else render();
+    view = { ...view, ...news };
+    if (news.devices) renderDevices();
+    renderPlayer();
+    if (news.sources) renderDialog();
+    renderMissing();
   });
 })();

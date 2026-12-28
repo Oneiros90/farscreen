@@ -3,18 +3,18 @@
 An extension for Firefox and Chrome that finds the video on the current page and plays it on another screen, without leaving the browser.
 
 When a page has a video, or a device is playing one, a small icon appears in the address bar of Firefox, or turns blue in the toolbar of Chrome.
-Click it, then click the device to play on.
+Click it, choose the device, then the video, and *Apply*.
 
 Chrome hides the icons of new extensions. To see it, click the puzzle piece in the toolbar, then the pin next to Farscreen.
 It is grey, and turns blue when a page has a video or a device is playing one.
 
 ![The icon in the address bar of Firefox](docs/address-bar.png)
 
-- **Several languages?** Choose the audio and the subtitles first, when the video offers them.
-- **Subtitles of your own?** Under *Subtitles*, add an SRT or VTT file, or its address. If they come too soon or too late,
-  change the delay and click the device again.
-- **Several videos on the page?** Pick one from the list.
-- **It didn't play?** Open the icon again to try another source for the same video, such as the page itself.
+- **Another video, audio or subtitles?** Click the name of the video at any time, change what you want, and *Apply*.
+- **Subtitles of your own?** Under *Subtitles*, add the full path of an SRT or VTT file, or its web address. If they come too soon or too late,
+  change the delay.
+- **Several devices?** Each one plays its own video. Choose another to see what it is doing, even if it was not Farscreen to start it.
+- **It didn't play?** Click the name of the video to try another source for it, such as the page itself.
 - **Want to pause, jump or stop?** While a video plays on a device, the icon is there on every site, with the controls.
   Firefox hides it on empty tabs.
   Volume is on the device's own remote. Live streams, and videos that have to be converted, can pause but not jump.
@@ -89,8 +89,8 @@ YouTube is always converted: its picture and sound come separately. It goes up t
 file as large as the video, which disappears at the end. If the site or the device drops a video half way, the helper
 tries to resume it, except that a device which drops a converted video has to be started again.
 
-The device gets one subtitle track at a time, because some TVs hang on two. To change track, choose it and click the
-device again: the video goes on from where it was. Videos that have to be converted lose their subtitles.
+The device gets one subtitle track at a time, because some TVs hang on two. When you change track, the video starts again
+from where it was. Videos that have to be converted lose their subtitles.
 
 Subtitles that you add become a track of an HLS stream, which then goes through the computer. With a video file they are
 only offered to the device, in the ways of Samsung and of others, because DLNA has no standard for them: some devices ignore them.
@@ -100,10 +100,10 @@ It does not work with DRM-protected video (Netflix, Disney+, Prime Video and sim
 
 ## Privacy
 
-Nothing is sent until you click a device. Then the address of the video, the title of the page and the name of the site
+Nothing is sent until you choose a video for a device. Then the address of the video, the title of the page and the name of the site
 go to the helper on your computer, which contacts only that site and your device. There are no analytics.
 The extension remembers the devices it found and the languages you chose. While the helper serves a video, only the
-chosen device can fetch it. Subtitles are read from the address you paste, without cookies. The [privacy policy](PRIVACY.md) has the details.
+chosen device can fetch it. Subtitles are read from the path or the address you give, without cookies. The [privacy policy](PRIVACY.md) has the details.
 
 | Permission | Why |
 | --- | --- |
@@ -139,7 +139,7 @@ cargo fmt
 | `extension/captions.js` | Reads subtitle files (pure functions, unit tested) |
 | `extension/content.js` | Reports `<video>` elements, including those in shadow DOM |
 | `extension/background.js` | Watches for stream playlists, shows the icon, talks to the helper |
-| `extension/choose.html`, `extension/subtitles.html`, `extension/missing.html` | The list of devices with the controls, the page to add subtitles and the install page |
+| `extension/choose.html` | What the icon opens |
 | `extension/platform.js`, `chrome/platform.js` | What each browser does in its own way |
 | `extension/_locales/` | The interface in 62 languages |
 | `helper/src/device.rs` | Finds the devices and commands them |
