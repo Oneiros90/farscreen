@@ -11,6 +11,8 @@
   "noDevice": { "message": "Không tìm thấy thiết bị tương thích. Hãy kiểm tra xem thiết bị đã bật và ở cùng mạng chưa." },
   "failed": { "message": "Thiết bị không thể phát video này." },
   "stop": { "message": "Dừng" },
+  "pause": { "message": "Tạm dừng" },
+  "resume": { "message": "Tiếp tục" },
   "missingTitle": { "message": "Cài đặt chương trình hỗ trợ" },
   "missingText": { "message": "Để tìm thiết bị và phát video trên đó, tiện ích này cần một chương trình hỗ trợ nhỏ. Hãy cài đặt bằng cách chạy lệnh này trong cửa sổ dòng lệnh:" },
   "copyHint": { "message": "Nhấp để sao chép" },

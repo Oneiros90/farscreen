@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nerasta suderinamo įrenginio. Patikrinkite, ar jis įjungtas ir tame pačiame tinkle." },
   "failed": { "message": "Įrenginys negalėjo paleisti šio vaizdo įrašo." },
   "stop": { "message": "Stabdyti" },
+  "pause": { "message": "Pristabdyti" },
+  "resume": { "message": "Tęsti" },
   "missingTitle": { "message": "Įdiekite pagalbinę programą" },
   "missingText": { "message": "Kad rastų įrenginius ir leistų juose vaizdo įrašus, šiam plėtiniui reikia nedidelės pagalbinės programos. Įdiekite ją terminale paleisdami šią komandą:" },
   "copyHint": { "message": "Spustelėkite, kad nukopijuotumėte" },

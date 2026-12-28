@@ -11,6 +11,8 @@
   "noDevice": { "message": "未找到兼容的设备。请检查设备是否已开机并连接到同一网络。" },
   "failed": { "message": "设备无法播放此视频。" },
   "stop": { "message": "停止" },
+  "pause": { "message": "暂停" },
+  "resume": { "message": "继续播放" },
   "missingTitle": { "message": "安装辅助程序" },
   "missingText": { "message": "此扩展需要一个小型辅助程序来查找设备并在设备上播放视频。请在终端中运行以下命令进行安装：" },
   "copyHint": { "message": "点击复制" },

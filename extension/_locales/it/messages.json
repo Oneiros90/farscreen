@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nessun dispositivo compatibile trovato. Controlla che sia acceso e sulla stessa rete." },
   "failed": { "message": "Il dispositivo non è riuscito a riprodurre questo video." },
   "stop": { "message": "Interrompi" },
+  "pause": { "message": "Metti in pausa" },
+  "resume": { "message": "Riprendi" },
   "missingTitle": { "message": "Installa il programma di supporto" },
   "missingText": { "message": "Per trovare i dispositivi e riprodurre i video, questa estensione ha bisogno di un piccolo programma di supporto. Installalo eseguendo questo comando nel terminale:" },
   "copyHint": { "message": "Fai clic per copiare" },

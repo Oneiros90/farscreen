@@ -11,6 +11,8 @@
   "noDevice": { "message": "Ekkert samhæft tæki fannst. Athugaðu hvort kveikt sé á því og það sé á sama neti." },
   "failed": { "message": "Tækið gat ekki spilað þetta myndband." },
   "stop": { "message": "Stöðva" },
+  "pause": { "message": "Gera hlé" },
+  "resume": { "message": "Halda áfram" },
   "missingTitle": { "message": "Settu upp hjálparforritið" },
   "missingText": { "message": "Til að finna tæki og spila myndbönd í þeim þarf þessi viðbót lítið hjálparforrit. Settu það upp með því að keyra þessa skipun í skjáhermi:" },
   "copyHint": { "message": "Smelltu til að afrita" },

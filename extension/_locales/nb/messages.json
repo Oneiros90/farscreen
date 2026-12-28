@@ -11,6 +11,8 @@
   "noDevice": { "message": "Fant ingen kompatibel enhet. Kontroller at den er på og på samme nettverk." },
   "failed": { "message": "Enheten kunne ikke spille av denne videoen." },
   "stop": { "message": "Stopp" },
+  "pause": { "message": "Sett på pause" },
+  "resume": { "message": "Fortsett" },
   "missingTitle": { "message": "Installer hjelpeprogrammet" },
   "missingText": { "message": "For å finne enheter og spille av videoer på dem trenger denne utvidelsen et lite hjelpeprogram. Installer det ved å kjøre denne kommandoen i terminalen:" },
   "copyHint": { "message": "Klikk for å kopiere" },

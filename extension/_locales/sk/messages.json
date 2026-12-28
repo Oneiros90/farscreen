@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nenašlo sa žiadne kompatibilné zariadenie. Skontrolujte, či je zapnuté a v rovnakej sieti." },
   "failed": { "message": "Zariadenie nedokázalo prehrať toto video." },
   "stop": { "message": "Zastaviť" },
+  "pause": { "message": "Pozastaviť" },
+  "resume": { "message": "Pokračovať" },
   "missingTitle": { "message": "Nainštalujte pomocný program" },
   "missingText": { "message": "Na vyhľadanie zariadení a prehrávanie videí na nich potrebuje toto rozšírenie malý pomocný program. Nainštalujte ho spustením tohto príkazu v termináli:" },
   "copyHint": { "message": "Kliknutím skopírujete" },

@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nenhum dispositivo compatível encontrado. Verifique se ele está ligado e na mesma rede." },
   "failed": { "message": "O dispositivo não conseguiu reproduzir este vídeo." },
   "stop": { "message": "Parar" },
+  "pause": { "message": "Pausar" },
+  "resume": { "message": "Retomar" },
   "missingTitle": { "message": "Instale o programa auxiliar" },
   "missingText": { "message": "Para encontrar dispositivos e reproduzir vídeos neles, esta extensão precisa de um pequeno programa auxiliar. Instale-o executando este comando no terminal:" },
   "copyHint": { "message": "Clique para copiar" },

@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nije pronađen kompatibilan uređaj. Provjerite je li uključen i na istoj mreži." },
   "failed": { "message": "Uređaj nije mogao reproducirati ovaj videozapis." },
   "stop": { "message": "Zaustavi" },
+  "pause": { "message": "Pauziraj" },
+  "resume": { "message": "Nastavi" },
   "missingTitle": { "message": "Instalirajte pomoćni program" },
   "missingText": { "message": "Za pronalaženje uređaja i reprodukciju videozapisa na njima ovo proširenje treba mali pomoćni program. Instalirajte ga pokretanjem ove naredbe u terminalu:" },
   "copyHint": { "message": "Kliknite za kopiranje" },

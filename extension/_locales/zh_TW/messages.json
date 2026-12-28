@@ -11,6 +11,8 @@
   "noDevice": { "message": "找不到相容的裝置。請確認裝置已開啟並連線到相同的網路。" },
   "failed": { "message": "裝置無法播放這部影片。" },
   "stop": { "message": "停止" },
+  "pause": { "message": "暫停" },
+  "resume": { "message": "繼續播放" },
   "missingTitle": { "message": "安裝輔助程式" },
   "missingText": { "message": "此擴充套件需要一個小型輔助程式來尋找裝置並在裝置上播放影片。請在終端機執行以下指令來安裝：" },
   "copyHint": { "message": "點擊以複製" },

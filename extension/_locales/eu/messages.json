@@ -11,6 +11,8 @@
   "noDevice": { "message": "Ez da gailu bateragarririk aurkitu. Egiaztatu piztuta eta sare berean dagoela." },
   "failed": { "message": "Gailuak ezin izan du bideo hau erreproduzitu." },
   "stop": { "message": "Gelditu" },
+  "pause": { "message": "Pausatu" },
+  "resume": { "message": "Jarraitu" },
   "missingTitle": { "message": "Instalatu programa laguntzailea" },
   "missingText": { "message": "Gailuak aurkitzeko eta haietan bideoak erreproduzitzeko, hedapen honek programa laguntzaile txiki bat behar du. Instalatu komando hau terminalean exekutatuz:" },
   "copyHint": { "message": "Egin klik kopiatzeko" },

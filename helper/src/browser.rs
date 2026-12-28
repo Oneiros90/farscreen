@@ -50,7 +50,7 @@ pub fn run() {
         thread::spawn(move || {
             let id = &message["id"];
             send(match host.answer(&message) {
-                Ok(()) => json!({ "id": id, "ok": true }),
+                Ok(answer) => json!({ "id": id, "ok": true, "answer": answer }),
                 Err(error) => {
                     log!("failed: {error}");
                     json!({ "id": id, "ok": false, "error": error.to_string() })
@@ -65,7 +65,11 @@ pub fn run() {
 }
 
 impl Host {
-    fn answer(self: &Arc<Self>, message: &Value) -> Result<()> {
+    fn session(&self) -> Result<Arc<Session>> {
+        self.session.lock().unwrap().clone().map_or_else(|| fail("nothing is playing"), Ok)
+    }
+
+    fn answer(self: &Arc<Self>, message: &Value) -> Result<Value> {
         match message["type"].as_str() {
             Some("find") => {
                 let host = self.clone();
@@ -78,19 +82,27 @@ impl Host {
                     } }));
                     host.devices.lock().unwrap().insert(device.id.clone(), device);
                 });
-                Ok(())
             }
-            Some("play") => self.play(message),
+            Some("play") => self.play(message)?,
+            Some("pause") => self.session()?.pause()?,
+            Some("resume") => self.session()?.resume()?,
+            Some("seek") => self.session()?.seek(message["position"].as_f64().unwrap_or(0.0) as u64)?,
+            Some("status") => {
+                let status = self.session()?.status()?;
+                return Ok(json!({
+                    "paused": status.is_paused, "position": status.position, "duration": status.duration, "canSeek": status.can_seek,
+                }));
+            }
             Some("stop") => {
                 self.latest.fetch_add(1, Ordering::SeqCst);
                 let session = self.session.lock().unwrap().take();
                 if let Some(session) = session {
                     session.stop();
                 }
-                Ok(())
             }
-            _ => fail("unknown request"),
+            _ => return fail("unknown request"),
         }
+        Ok(Value::Null)
     }
 
     fn play(&self, message: &Value) -> Result<()> {

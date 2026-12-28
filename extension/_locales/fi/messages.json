@@ -11,6 +11,8 @@
   "noDevice": { "message": "Yhteensopivaa laitetta ei löytynyt. Tarkista, että se on päällä ja samassa verkossa." },
   "failed": { "message": "Laite ei voinut toistaa tätä videota." },
   "stop": { "message": "Pysäytä" },
+  "pause": { "message": "Keskeytä" },
+  "resume": { "message": "Jatka" },
   "missingTitle": { "message": "Asenna apuohjelma" },
   "missingText": { "message": "Tämä laajennus tarvitsee pienen apuohjelman laitteiden löytämiseen ja videoiden toistamiseen niissä. Asenna se suorittamalla tämä komento päätteessä:" },
   "copyHint": { "message": "Kopioi napsauttamalla" },

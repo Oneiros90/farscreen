@@ -147,6 +147,14 @@ impl Device {
         self.ask("Seek", &[("Unit", "REL_TIME"), ("Target", &to_clock(position))])
     }
 
+    pub fn pause(&self) -> Result<String> {
+        self.ask("Pause", &[])
+    }
+
+    pub fn resume(&self) -> Result<String> {
+        self.ask("Play", &[("Speed", "1")])
+    }
+
     pub fn stop(&self) {
         let _ = self.ask("Stop", &[]); // It fails when nothing is playing
     }
@@ -180,7 +188,7 @@ impl Device {
         self.ask("SetAVTransportURI", &[("CurrentURI", &media.url), ("CurrentURIMetaData", &details)])?;
         let mut attempts = 0;
         // Some devices need a moment after the last video.
-        while let Err(error) = self.ask("Play", &[("Speed", "1")]) {
+        while let Err(error) = self.resume() {
             attempts += 1;
             if attempts > 5 || cancelled.wait(Duration::from_secs(1)) {
                 return Err(error);
@@ -214,7 +222,7 @@ impl Device {
             if state.is_idle() && begun.elapsed() > ASK_AGAIN && !asked_again {
                 asked_again = true;
                 log!("asking to play again");
-                let _ = self.ask("Play", &[("Speed", "1")]); // It may be starting just now
+                let _ = self.resume(); // It may be starting just now
             }
         }
         fail("the device did not start it in time")

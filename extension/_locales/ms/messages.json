@@ -11,6 +11,8 @@
   "noDevice": { "message": "Tiada peranti yang serasi ditemui. Pastikan peranti dihidupkan dan berada pada rangkaian yang sama." },
   "failed": { "message": "Peranti tidak dapat memainkan video ini." },
   "stop": { "message": "Henti" },
+  "pause": { "message": "Jeda" },
+  "resume": { "message": "Sambung semula" },
   "missingTitle": { "message": "Pasang program pembantu" },
   "missingText": { "message": "Untuk mencari peranti dan memainkan video padanya, sambungan ini memerlukan program pembantu yang kecil. Pasangkannya dengan menjalankan perintah ini di terminal:" },
   "copyHint": { "message": "Klik untuk menyalin" },

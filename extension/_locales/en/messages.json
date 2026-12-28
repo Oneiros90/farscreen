@@ -11,6 +11,8 @@
   "noDevice": { "message": "No compatible device found. Check that it is on and on the same network." },
   "failed": { "message": "The device could not play this video." },
   "stop": { "message": "Stop" },
+  "pause": { "message": "Pause" },
+  "resume": { "message": "Resume" },
   "missingTitle": { "message": "Install the helper" },
   "missingText": { "message": "To find your devices and play videos on them, this extension needs a small helper program. Install it by running this command in the terminal:" },
   "copyHint": { "message": "Click to copy" },

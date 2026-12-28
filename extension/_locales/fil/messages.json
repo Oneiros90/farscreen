@@ -11,6 +11,8 @@
   "noDevice": { "message": "Walang nakitang compatible na device. Tiyaking naka-on ito at nasa parehong network." },
   "failed": { "message": "Hindi na-play ng device ang video na ito." },
   "stop": { "message": "Ihinto" },
+  "pause": { "message": "I-pause" },
+  "resume": { "message": "Ipagpatuloy" },
   "missingTitle": { "message": "I-install ang helper" },
   "missingText": { "message": "Para mahanap ang mga device mo at makapag-play ng mga video sa mga ito, kailangan ng extension na ito ng maliit na helper program. I-install ito sa pamamagitan ng pag-run ng command na ito sa terminal:" },
   "copyHint": { "message": "I-click para kopyahin" },

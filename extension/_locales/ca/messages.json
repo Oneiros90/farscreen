@@ -11,6 +11,8 @@
   "noDevice": { "message": "No s'ha trobat cap dispositiu compatible. Comproveu que estigui encès i a la mateixa xarxa." },
   "failed": { "message": "El dispositiu no ha pogut reproduir aquest vídeo." },
   "stop": { "message": "Atura" },
+  "pause": { "message": "Posa en pausa" },
+  "resume": { "message": "Reprèn" },
   "missingTitle": { "message": "Instal·leu el programa auxiliar" },
   "missingText": { "message": "Per trobar dispositius i reproduir-hi vídeos, aquesta extensió necessita un petit programa auxiliar. Instal·leu-lo executant aquesta ordre al terminal:" },
   "copyHint": { "message": "Fes clic per copiar" },

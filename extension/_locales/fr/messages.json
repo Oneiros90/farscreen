@@ -11,6 +11,8 @@
   "noDevice": { "message": "Aucun appareil compatible trouvé. Vérifiez qu'il est allumé et sur le même réseau." },
   "failed": { "message": "L'appareil n'a pas pu lire cette vidéo." },
   "stop": { "message": "Arrêter" },
+  "pause": { "message": "Mettre en pause" },
+  "resume": { "message": "Reprendre" },
   "missingTitle": { "message": "Installez le programme auxiliaire" },
   "missingText": { "message": "Pour trouver vos appareils et y lire des vidéos, cette extension a besoin d'un petit programme auxiliaire. Installez-le en exécutant cette commande dans le terminal :" },
   "copyHint": { "message": "Cliquer pour copier" },

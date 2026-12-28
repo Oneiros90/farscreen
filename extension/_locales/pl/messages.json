@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nie znaleziono zgodnego urządzenia. Sprawdź, czy jest włączone i w tej samej sieci." },
   "failed": { "message": "Urządzenie nie mogło odtworzyć tego wideo." },
   "stop": { "message": "Zatrzymaj" },
+  "pause": { "message": "Wstrzymaj" },
+  "resume": { "message": "Wznów" },
   "missingTitle": { "message": "Zainstaluj program pomocniczy" },
   "missingText": { "message": "Aby znajdować urządzenia i odtwarzać na nich wideo, to rozszerzenie potrzebuje małego programu pomocniczego. Zainstaluj go, uruchamiając to polecenie w terminalu:" },
   "copyHint": { "message": "Kliknij, aby skopiować" },

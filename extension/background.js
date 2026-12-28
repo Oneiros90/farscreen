@@ -90,7 +90,12 @@ const wasSent = (s) => s.found.some((v) => s.sent.has(v.url));
 async function refresh(tabId) {
   const s = tabs.get(tabId);
   const frames = await browser.webNavigation.getAllFrames({ tabId }).catch(() => null);
-  if (!frames || tabs.get(tabId) !== s) return;
+  if (tabs.get(tabId) !== s) return;
+  if (!frames) {
+    updateIcon(tabId);
+    return;
+  }
+  const hadVideos = s.found.length > 0;
   const videos = [...s.videos].flatMap(([frameId, list]) => list.map((v) => ({ ...v, frameId })));
   const page = { frames, streams: s.streams, videos };
   s.frames = frames;
@@ -101,8 +106,19 @@ async function refresh(tabId) {
     s.found.push(...Detect.findSources(page).filter((v) => !known.has(v.url)));
   }
   show(tabId);
+  if (!hadVideos && s.found.length && popups.has(tabId)) search(tabId);
   Platform.save(tabId, s);
-  await Platform.showIcon(tabId, s.found.length > 0).catch(() => {}); // The tab was closed
+  updateIcon(tabId);
+}
+
+// While a video plays on a device, every page leads to its controls.
+function updateIcon(tabId) {
+  const isShown = !!playing || !!tabs.get(tabId)?.found.length;
+  Platform.showIcon(tabId, isShown)?.catch(() => {}); // The tab was closed
+}
+
+async function updateIcons() {
+  for (const { id } of await browser.tabs.query({})) updateIcon(id);
 }
 
 // ---------- The helper ----------
@@ -152,6 +168,7 @@ const helper = {
 const MAX_DEVICES = 20;
 let devices = []; // The last one used comes first
 let playing = null; // The device in use
+let playback = null; // Its video, once it plays: { title, paused, position, duration, canSeek, time: when it was there }
 let searching = false;
 let preferred = {}; // The last audio and subtitles chosen by hand, for the next episode
 
@@ -175,9 +192,16 @@ function addDevice(device) {
 // While searching, those of the last time too. The one in use may be too busy to answer.
 const shownDevices = () => devices.filter((device) => searching || device.found || device.id === playing?.id);
 
-function setPlaying(device) {
+function setPlaying(device, video = null) {
   playing = device;
+  playback = video;
+  updateIcons();
   showAll();
+  if (playing) return;
+  // Nothing is left to show on a page without videos.
+  for (const [tabId, popup] of popups) {
+    if (!state(tabId).found.length) popup.postMessage({ close: true });
+  }
 }
 
 async function search(tabId) {
@@ -211,7 +235,8 @@ async function play(tabId, { url, device: deviceId, audio, subtitles }) {
   const video = s.found.find((v) => v.url === url);
   if (!device || !video) return;
   Object.assign(s, { starting: deviceId, failed: false });
-  show(tabId);
+  playback = null; // The helper drops the last one at once
+  showAll();
   const { title } = await browser.tabs.get(tabId);
   try {
     await helper.call("play", {
@@ -225,7 +250,8 @@ async function play(tabId, { url, device: deviceId, audio, subtitles }) {
     const used = devices.find((x) => isSame(x, device)) || device;
     devices = [used, ...devices.filter((x) => x !== used)];
     remember();
-    setPlaying(used);
+    setPlaying(used, { title, paused: false, position: 0, duration: video.duration || 0, canSeek: false, time: Date.now() });
+    askSoon(0);
     tell(tabId, { type: "pause" });
     popups.get(tabId)?.postMessage({ close: true });
   } catch (error) {
@@ -243,6 +269,62 @@ function stop() {
   setPlaying(null);
 }
 
+// ---------- The controls ----------
+
+const ASK_DELAY = 2000; // ms, also what a device gets to obey before it is asked how it is going
+let lastAsked = 0; // Goes up to ignore the answers that a command has made old
+let askTimer = 0;
+let wanted = {}; // What the user asked for and the device has not been told yet
+let commanding = false;
+
+function updatePlayback(change) {
+  playback = { ...playback, ...change, time: Date.now() };
+  // Only this, because the lists drawn again would lose the click or the focus on them.
+  for (const popup of popups.values()) popup.postMessage({ playback: shownPlayback() });
+}
+
+const shownPlayback = () => playback && { ...playback, device: playing.name };
+
+// Asks the device how the video is going, for as long as someone is looking.
+function askSoon(delay) {
+  clearTimeout(askTimer);
+  askTimer = setTimeout(ask, delay, ++lastAsked);
+}
+
+async function ask(turn) {
+  if (!playback || !popups.size) return;
+  const { answer } = await helper.call("status").catch(() => ({})); // It may be too busy to answer
+  if (turn !== lastAsked || !playback) return;
+  // Halfway through a jump, the position is still the old one.
+  if (answer && answer.paused !== null) updatePlayback(answer);
+  askSoon(ASK_DELAY);
+}
+
+// Shows the change at once, then tells the device. Of many changes in a hurry, only the last one counts.
+async function command(change) {
+  if (!playback) return;
+  const position = playback.position + (playback.paused ? 0 : (Date.now() - playback.time) / 1000);
+  updatePlayback({ position, ...change });
+  Object.assign(wanted, change);
+  clearTimeout(askTimer);
+  lastAsked++;
+  if (commanding) return;
+  commanding = true;
+  while (playback && Object.keys(wanted).length) {
+    const next = wanted;
+    wanted = {};
+    try {
+      if ("position" in next) await helper.call("seek", { position: next.position });
+      if ("paused" in next) await helper.call(next.paused ? "pause" : "resume");
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  wanted = {};
+  commanding = false;
+  askSoon(ASK_DELAY);
+}
+
 // ---------- The popup ----------
 
 const popups = new Map(); // tabId -> port
@@ -251,6 +333,7 @@ function show(tabId) {
   const s = state(tabId);
   popups.get(tabId)?.postMessage({
     videos: s.found, retry: wasSent(s), failed: !!s.failed, starting: s.starting, devices: shownDevices(), playing: playing?.id, searching, preferred,
+    playback: shownPlayback(),
   });
 }
 
@@ -271,10 +354,12 @@ function onConnect(port) {
       Object.assign(preferred, message.tracks);
       remember();
     }
+    else if (message.type === "command") command(message.change);
     else if (message.type === "stop") stop();
   });
   show(tabId);
-  search(tabId);
+  if (state(tabId).found.length) search(tabId);
+  askSoon(0);
 }
 
 function onMessage(message, sender) {
@@ -288,6 +373,7 @@ Platform.onResponse(Platform.whenReady(onResponse));
 browser.webRequest.onBeforeRequest.addListener(Platform.whenReady(onMediaRequest), { urls: ["<all_urls>"], types: ["media"] });
 browser.webNavigation.onCommitted.addListener(Platform.whenReady(onCommitted));
 browser.webNavigation.onHistoryStateUpdated.addListener(Platform.whenReady(onHistoryChange));
+browser.tabs.onCreated.addListener(Platform.whenReady(({ id }) => updateIcon(id)));
 browser.tabs.onRemoved.addListener(Platform.whenReady(forget));
 browser.runtime.onConnect.addListener(Platform.whenReady(onConnect));
 browser.runtime.onMessage.addListener(Platform.whenReady(onMessage));

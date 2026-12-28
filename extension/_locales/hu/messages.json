@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nem található kompatibilis eszköz. Ellenőrizze, hogy be van-e kapcsolva, és ugyanazon a hálózaton van-e." },
   "failed": { "message": "Az eszköz nem tudta lejátszani ezt a videót." },
   "stop": { "message": "Leállítás" },
+  "pause": { "message": "Szüneteltetés" },
+  "resume": { "message": "Folytatás" },
   "missingTitle": { "message": "Telepítse a segédprogramot" },
   "missingText": { "message": "Az eszközök megkereséséhez és a videók lejátszásához a kiegészítőnek egy kis segédprogramra van szüksége. Telepítse úgy, hogy lefuttatja ezt a parancsot a terminálban:" },
   "copyHint": { "message": "Kattintson a másoláshoz" },

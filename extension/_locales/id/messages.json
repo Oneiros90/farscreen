@@ -11,6 +11,8 @@
   "noDevice": { "message": "Tidak ada perangkat yang kompatibel. Pastikan perangkat menyala dan berada di jaringan yang sama." },
   "failed": { "message": "Perangkat tidak dapat memutar video ini." },
   "stop": { "message": "Hentikan" },
+  "pause": { "message": "Jeda" },
+  "resume": { "message": "Lanjutkan" },
   "missingTitle": { "message": "Instal program pembantu" },
   "missingText": { "message": "Untuk menemukan perangkat dan memutar video di sana, ekstensi ini memerlukan program pembantu kecil. Instal dengan menjalankan perintah ini di terminal:" },
   "copyHint": { "message": "Klik untuk menyalin" },

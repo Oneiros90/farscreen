@@ -82,8 +82,26 @@ pub struct Session {
     pub job: Job,
     device: Device,
     cancelled: Flag,
+    /// What is known of the video once it plays.
+    playing: Mutex<Option<Playing>>,
     /// What this computer runs for the video. Dropping it frees everything.
     tools: Mutex<Tools>,
+}
+
+#[derive(Clone, Copy)]
+struct Playing {
+    can_seek: bool,
+    duration: u64,
+}
+
+/// How the video is going, for the controls of the extension.
+pub struct Status {
+    /// None while the device is busy, such as after a jump.
+    pub is_paused: Option<bool>,
+    pub position: u64,
+    /// 0 when it is not known, as for live streams.
+    pub duration: u64,
+    pub can_seek: bool,
 }
 
 #[derive(Default)]
@@ -117,7 +135,7 @@ fn way(name: &'static str, make: impl FnOnce(&Session) -> Result<Media> + 'stati
 
 impl Session {
     pub fn new(device: Device, job: Job) -> Arc<Session> {
-        Arc::new(Session { job, device, cancelled: Flag::default(), tools: Mutex::default() })
+        Arc::new(Session { job, device, cancelled: Flag::default(), playing: Mutex::default(), tools: Mutex::default() })
     }
 
     /// Tries every way until one plays, and returns its name.
@@ -125,6 +143,7 @@ impl Session {
         let result = self.first_that_plays();
         match result {
             Ok((name, media)) => {
+                *self.playing.lock().unwrap() = Some(Playing { can_seek: media.features == SEEKABLE, duration: media.duration });
                 let session = self.clone();
                 thread::spawn(move || {
                     if session.watch(media) {
@@ -374,6 +393,41 @@ impl Session {
         }
     }
 
+    fn playing(&self) -> Result<Playing> {
+        self.playing.lock().unwrap().filter(|_| !self.cancelled.is_up()).map_or_else(|| fail("nothing is playing"), Ok)
+    }
+
+    pub fn status(&self) -> Result<Status> {
+        let playing = self.playing()?;
+        let state = self.device.state()?;
+        let (position, length) = self.device.position()?;
+        // Of a video being converted, the device can only guess the length.
+        let duration = if playing.can_seek && length > 0 { length } else { playing.duration };
+        let is_paused = match state.name.as_str() {
+            "PLAYING" => Some(false),
+            "PAUSED_PLAYBACK" => Some(true),
+            _ => None,
+        };
+        Ok(Status { is_paused, position, duration, can_seek: playing.can_seek && duration > 0 })
+    }
+
+    pub fn pause(&self) -> Result<()> {
+        self.playing()?;
+        self.device.pause().map(|_| ())
+    }
+
+    pub fn resume(&self) -> Result<()> {
+        self.playing()?;
+        self.device.resume().map(|_| ())
+    }
+
+    pub fn seek(&self, position: u64) -> Result<()> {
+        if !self.playing()?.can_seek {
+            return fail("this video cannot be moved");
+        }
+        self.device.seek(position).map(|_| ())
+    }
+
     pub fn stop(&self) {
         self.close();
         self.device.stop();
@@ -459,6 +513,61 @@ mod awake {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A device that says it is paused at 1:05 of 2:00, and keeps what it is told.
+    fn paused_device() -> (Device, Arc<Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let location = format!("http://{}/", listener.local_addr().unwrap());
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let log = told.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = String::new();
+                let mut buffer = [0; 4096];
+                while !request.starts_with("GET") && !request.contains("</s:Envelope>") {
+                    let size = stream.read(&mut buffer).unwrap();
+                    request.push_str(&String::from_utf8_lossy(&buffer[..size]));
+                }
+                let action = request.split_once("<u:").map_or("", |(_, rest)| rest.split(' ').next().unwrap());
+                let body = match action {
+                    "" => {
+                        "<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/c</controlURL></service>"
+                    }
+                    "GetTransportInfo" => "<CurrentTransportState>PAUSED_PLAYBACK</CurrentTransportState>",
+                    "GetPositionInfo" => "<TrackDuration>0:02:00</TrackDuration><RelTime>0:01:05</RelTime>",
+                    _ => {
+                        log.lock().unwrap().push(format!("{action} {}", crate::util::xml_text(&request, "Target")).trim().to_string());
+                        ""
+                    }
+                };
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            }
+        });
+        (Device::at(&location).unwrap(), told)
+    }
+
+    #[test]
+    fn controls_what_is_playing() {
+        let (device, told) = paused_device();
+        let session = Session::new(device, Job::default());
+        assert!(session.status().is_err() && session.pause().is_err());
+        *session.playing.lock().unwrap() = Some(Playing { can_seek: true, duration: 0 });
+        let status = session.status().unwrap();
+        assert_eq!((status.is_paused, status.position, status.duration, status.can_seek), (Some(true), 65, 120, true));
+        session.resume().unwrap();
+        session.seek(75).unwrap();
+        session.pause().unwrap();
+        // A converted video has the length that the site gave, if any, and cannot jump.
+        *session.playing.lock().unwrap() = Some(Playing { can_seek: false, duration: 90 });
+        assert!(session.seek(10).is_err());
+        let status = session.status().unwrap();
+        assert_eq!((status.duration, status.can_seek), (90, false));
+        assert_eq!(*told.lock().unwrap(), ["Play", "Seek 0:01:15", "Pause"]);
+        session.close();
+        assert!(session.status().is_err());
+    }
 
     #[test]
     fn reads_what_the_extension_asks() {

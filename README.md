@@ -2,18 +2,20 @@
 
 An extension for Firefox and Chrome that finds the video on the current page and plays it on another screen, without leaving the browser.
 
-When a page has a video, a small icon appears in the address bar of Firefox, or turns blue in the toolbar of Chrome.
+When a page has a video, or a device is playing one, a small icon appears in the address bar of Firefox, or turns blue in the toolbar of Chrome.
 Click it, then click the device to play on.
 
 Chrome hides the icons of new extensions. To see it, click the puzzle piece in the toolbar, then the pin next to Farscreen.
-It is grey, and turns blue when a page has a video.
+It is grey, and turns blue when a page has a video or a device is playing one.
 
 ![The icon in the address bar of Firefox](docs/address-bar.png)
 
 - **Several languages?** Choose the audio and the subtitles first, when the video offers them.
 - **Several videos on the page?** Pick one from the list.
 - **It didn't play?** Open the icon again to try another source for the same video, such as the page itself.
-- **Want to stop?** Open the icon again and click *Stop*. Pause and volume are on the device's own remote.
+- **Want to pause, jump or stop?** While a video plays on a device, the icon is there on every site, with the controls.
+  Firefox hides it on empty tabs.
+  Volume is on the device's own remote. Live streams, and videos that have to be converted, can pause but not jump.
 
 ## Requirements
 

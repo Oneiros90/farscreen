@@ -11,6 +11,8 @@
   "noDevice": { "message": "Ni najdene združljive naprave. Preverite, ali je vklopljena in v istem omrežju." },
   "failed": { "message": "Naprava ni mogla predvajati tega videoposnetka." },
   "stop": { "message": "Ustavi" },
+  "pause": { "message": "Začasno ustavi" },
+  "resume": { "message": "Nadaljuj" },
   "missingTitle": { "message": "Namestite pomožni program" },
   "missingText": { "message": "Za iskanje naprav in predvajanje videoposnetkov na njih ta razširitev potrebuje majhen pomožni program. Namestite ga z zagonom tega ukaza v terminalu:" },
   "copyHint": { "message": "Kliknite za kopiranje" },

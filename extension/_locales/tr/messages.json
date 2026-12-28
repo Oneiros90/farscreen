@@ -11,6 +11,8 @@
   "noDevice": { "message": "Uyumlu cihaz bulunamadı. Açık ve aynı ağda olduğunu kontrol edin." },
   "failed": { "message": "Cihaz bu videoyu oynatamadı." },
   "stop": { "message": "Durdur" },
+  "pause": { "message": "Duraklat" },
+  "resume": { "message": "Devam ettir" },
   "missingTitle": { "message": "Yardımcı programı yükleyin" },
   "missingText": { "message": "Cihazları bulmak ve üzerlerinde video oynatmak için bu eklentinin küçük bir yardımcı programa ihtiyacı var. Terminalde şu komutu çalıştırarak yükleyin:" },
   "copyHint": { "message": "Kopyalamak için tıklayın" },

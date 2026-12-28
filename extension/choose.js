@@ -55,15 +55,90 @@ function deviceRow(device) {
   }));
   button.disabled = !!view.starting;
   button.setAttribute("aria-busy", view.starting === device.id);
-  if (view.playing === device.id && !view.starting) {
-    const stop = document.createElement("button");
-    stop.className = "stop";
-    stop.textContent = browser.i18n.getMessage("stop");
-    stop.addEventListener("click", () => port.postMessage({ type: "stop" }));
-    item.append(stop);
-  }
+  button.setAttribute("aria-current", view.playing === device.id && !view.starting);
   return item;
 }
+
+// ---------- The controls of the video that is playing ----------
+
+const JUMP = 10; // seconds
+const PLAY = "M8 5v14l11-7z";
+const PAUSE = "M7 5h4v14H7zM13 5h4v14h-4z";
+const [elapsed, total] = document.querySelectorAll("#timeline time");
+const slider = $("#timeline input");
+let isDragging = false;
+
+function command(change) {
+  // Shown at once, so that the next click starts from here.
+  view.playback = { ...view.playback, position: currentPosition(), ...change, time: Date.now() };
+  renderPlayer();
+  port.postMessage({ type: "command", change });
+}
+
+// The device tells where it is only now and then: in between, time passes by itself.
+function currentPosition() {
+  const { position, duration, paused, time } = view.playback;
+  const now = Math.floor(position + (paused ? 0 : (Date.now() - time) / 1000));
+  return duration ? Math.min(now, duration) : now;
+}
+
+function jump(seconds) {
+  // Not to the very end, where the device would stop.
+  const last = Math.max(0, view.playback.duration - 1);
+  command({ position: Math.min(Math.max(0, currentPosition() + seconds), last) });
+}
+
+function label(button, text) {
+  button.title = text;
+  button.setAttribute("aria-label", text);
+}
+
+function renderTime() {
+  if (!view?.playback) return;
+  if (!isDragging) slider.value = currentPosition();
+  elapsed.textContent = clock(Number(slider.value));
+  slider.setAttribute("aria-valuetext", `${elapsed.textContent} / ${total.textContent}`);
+}
+
+function renderPlayer() {
+  const { playback } = view;
+  $("#player").hidden = !playback;
+  if (!playback) return;
+  const { title, device, paused, duration, canSeek } = playback;
+  $("#player h1").textContent = $("#player h1").title = title;
+  $("#player p").textContent = device;
+  $("#toggle path").setAttribute("d", paused ? PLAY : PAUSE);
+  label($("#toggle"), browser.i18n.getMessage(paused ? "resume" : "pause"));
+  $("#timeline").hidden = !duration;
+  $("#back").disabled = $("#forward").disabled = slider.disabled = !canSeek;
+  slider.max = duration;
+  total.textContent = clock(duration);
+  renderTime();
+}
+
+function startPlayer() {
+  const seconds = new Intl.NumberFormat(browser.i18n.getUILanguage(), { style: "unit", unit: "second", unitDisplay: "long", signDisplay: "always" });
+  label($("#back"), seconds.format(-JUMP));
+  label($("#forward"), seconds.format(JUMP));
+  label($("#stop"), browser.i18n.getMessage("stop"));
+  $("#back").onclick = () => jump(-JUMP);
+  $("#forward").onclick = () => jump(JUMP);
+  $("#toggle").onclick = () => command({ paused: !view.playback.paused });
+  $("#stop").onclick = () => port.postMessage({ type: "stop" });
+  slider.setAttribute("aria-labelledby", "title");
+  slider.oninput = () => {
+    isDragging = true;
+    renderTime();
+  };
+  slider.onchange = () => {
+    isDragging = false;
+    command({ position: Number(slider.value) });
+  };
+  slider.onpointerup = () => { isDragging = false; }; // Dropped where it was, it does not count as a change
+  setInterval(renderTime, 500);
+}
+
+// ---------- The choice ----------
 
 function fillMenu(kind, tracks) {
   const wanted = [view.preferred[kind], tracks.find((t) => t.selected)?.id].find((id) => id === "" || tracks.some((t) => t.id === id));
@@ -87,6 +162,8 @@ function renderTracks() {
 function render() {
   const { videos, devices, retry, failed, starting, searching } = view;
   if (!videos.some((v) => v.url === chosen)) chosen = videos[0]?.url;
+  renderPlayer();
+  $("#devices").hidden = !videos.length;
   $("#videos").hidden = videos.length < 2;
   $("#videos h1").textContent = browser.i18n.getMessage(retry ? "retryTitle" : "chooseTitle");
   $("#videos ul").replaceChildren(...videos.map(videoRow));
@@ -97,6 +174,7 @@ function render() {
   $("progress").hidden = !searching && !starting;
 }
 
+startPlayer();
 (async () => {
   const [{ id }] = await browser.tabs.query({ active: true, currentWindow: true });
   port = browser.runtime.connect({ name: String(id) });
@@ -105,7 +183,9 @@ function render() {
       window.close();
       return;
     }
-    view = message;
-    render();
+    const isPlayback = Object.keys(message).join() === "playback";
+    view = { ...view, ...message };
+    if (isPlayback) renderPlayer();
+    else render();
   });
 })();

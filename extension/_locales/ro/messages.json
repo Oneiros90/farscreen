@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nu s-a găsit niciun dispozitiv compatibil. Verifică dacă este pornit și în aceeași rețea." },
   "failed": { "message": "Dispozitivul nu a putut reda acest videoclip." },
   "stop": { "message": "Oprește" },
+  "pause": { "message": "Întrerupe" },
+  "resume": { "message": "Reia" },
   "missingTitle": { "message": "Instalează programul ajutător" },
   "missingText": { "message": "Pentru a găsi dispozitive și a reda videoclipuri pe ele, această extensie are nevoie de un mic program ajutător. Instalează-l rulând această comandă în terminal:" },
   "copyHint": { "message": "Clic pentru a copia" },

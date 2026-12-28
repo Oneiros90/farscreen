@@ -11,6 +11,8 @@
   "noDevice": { "message": "Kein kompatibles Gerät gefunden. Prüfe, ob es eingeschaltet und im selben Netzwerk ist." },
   "failed": { "message": "Das Gerät konnte dieses Video nicht abspielen." },
   "stop": { "message": "Stoppen" },
+  "pause": { "message": "Pausieren" },
+  "resume": { "message": "Fortsetzen" },
   "missingTitle": { "message": "Hilfsprogramm installieren" },
   "missingText": { "message": "Um Geräte zu finden und Videos darauf abzuspielen, braucht diese Erweiterung ein kleines Hilfsprogramm. Installiere es mit diesem Befehl im Terminal:" },
   "copyHint": { "message": "Zum Kopieren klicken" },

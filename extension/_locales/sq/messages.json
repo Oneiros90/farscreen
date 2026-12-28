@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nuk u gjet asnjë pajisje e përputhshme. Kontrolloni që të jetë e ndezur dhe në të njëjtin rrjet." },
   "failed": { "message": "Pajisja nuk mundi ta luante këtë video." },
   "stop": { "message": "Ndal" },
+  "pause": { "message": "Vendos në pauzë" },
+  "resume": { "message": "Vazhdo" },
   "missingTitle": { "message": "Instaloni programin ndihmës" },
   "missingText": { "message": "Për të gjetur pajisje dhe për të luajtur video në to, ky zgjerim ka nevojë për një program të vogël ndihmës. Instalojeni duke ekzekutuar këtë komandë në terminal:" },
   "copyHint": { "message": "Klikoni për të kopjuar" },

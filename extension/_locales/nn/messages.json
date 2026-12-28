@@ -11,6 +11,8 @@
   "noDevice": { "message": "Fann inga kompatibel eining. Kontroller at ho er på og på same nettverk." },
   "failed": { "message": "Eininga kunne ikkje spele av denne videoen." },
   "stop": { "message": "Stopp" },
+  "pause": { "message": "Set på pause" },
+  "resume": { "message": "Hald fram" },
   "missingTitle": { "message": "Installer hjelpeprogrammet" },
   "missingText": { "message": "For å finne einingar og spele av videoar på dei treng denne utvidinga eit lite hjelpeprogram. Installer det ved å køyre denne kommandoen i terminalen:" },
   "copyHint": { "message": "Klikk for å kopiere" },

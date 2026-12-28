@@ -11,6 +11,8 @@
   "noDevice": { "message": "Ühilduvat seadet ei leitud. Kontrolli, et see oleks sisse lülitatud ja samas võrgus." },
   "failed": { "message": "Seade ei saanud seda videot esitada." },
   "stop": { "message": "Peata" },
+  "pause": { "message": "Peata ajutiselt" },
+  "resume": { "message": "Jätka" },
   "missingTitle": { "message": "Paigalda abiprogramm" },
   "missingText": { "message": "Seadmete leidmiseks ja neis videote esitamiseks vajab see laiendus väikest abiprogrammi. Paigalda see, käivitades terminalis selle käsu:" },
   "copyHint": { "message": "Kopeerimiseks klõpsa" },

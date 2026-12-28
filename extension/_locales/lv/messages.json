@@ -11,6 +11,8 @@
   "noDevice": { "message": "Nav atrasta saderīga ierīce. Pārbaudiet, vai tā ir ieslēgta un tajā pašā tīklā." },
   "failed": { "message": "Ierīce nevarēja atskaņot šo video." },
   "stop": { "message": "Apturēt" },
+  "pause": { "message": "Pauzēt" },
+  "resume": { "message": "Turpināt" },
   "missingTitle": { "message": "Instalējiet palīgprogrammu" },
   "missingText": { "message": "Lai atrastu ierīces un atskaņotu tajās video, šim paplašinājumam ir nepieciešama neliela palīgprogramma. Instalējiet to, terminālī izpildot šo komandu:" },
   "copyHint": { "message": "Noklikšķiniet, lai kopētu" },

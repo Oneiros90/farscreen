@@ -11,6 +11,8 @@
   "noDevice": { "message": "Geen compatibel apparaat gevonden. Controleer of het aanstaat en op hetzelfde netwerk zit." },
   "failed": { "message": "Het apparaat kon deze video niet afspelen." },
   "stop": { "message": "Stoppen" },
+  "pause": { "message": "Pauzeren" },
+  "resume": { "message": "Hervatten" },
   "missingTitle": { "message": "Installeer het hulpprogramma" },
   "missingText": { "message": "Om apparaten te vinden en er video's op af te spelen, heeft deze extensie een klein hulpprogramma nodig. Installeer het door deze opdracht in de terminal uit te voeren:" },
   "copyHint": { "message": "Klik om te kopiëren" },

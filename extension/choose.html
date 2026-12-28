@@ -5,6 +5,17 @@
   <link rel="stylesheet" href="ui.css">
 </head>
 <body class="choose">
+  <section id="player" hidden>
+    <h1 id="title" dir="auto"></h1>
+    <p dir="auto"></p>
+    <div id="timeline" dir="ltr"><time></time><input type="range" min="0" step="1"><time></time></div>
+    <div id="controls" dir="ltr">
+      <button id="back">−10</button>
+      <button id="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path></path></svg></button>
+      <button id="forward">+10</button>
+      <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"></path></svg></button>
+    </div>
+  </section>
   <section id="videos" hidden>
     <h1></h1>
     <ul></ul>
