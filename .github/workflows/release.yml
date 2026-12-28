@@ -1,4 +1,4 @@
-# A tag such as v0.1.0 publishes the helper for every system. The extension's install page downloads it from there.
+# A tag such as v0.1.0 publishes the helper for every system. The command that the extension shows downloads it from there.
 name: Release
 on:
   push:

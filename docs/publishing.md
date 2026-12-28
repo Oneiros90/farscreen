@@ -42,7 +42,7 @@ anyway, while Windows may show a warning.
    - Tick that it needs additional hardware or software.
    - Tick that it has a privacy policy, and paste [PRIVACY.md](../PRIVACY.md).
    - Support website: the issues page of the repository.
-   - Add `docs/store/screenshot.png` from the page of the add-on.
+   - Add the two screenshots in `docs/store/` from the page of the add-on.
 
 The extension ID, `farscreen@oneiros90.github.io`, cannot change after the first submission.
 
@@ -52,7 +52,7 @@ Open the item made in step 2.
 
 1. **Package**: upload the zip again if anything changed since.
 2. **Store listing**: the description below, category *Entertainment*, language English, `extension/icons/icon-128.png`,
-   `docs/store/screenshot.png` and `docs/store/promo.png`.
+   the two screenshots in `docs/store/` and `docs/store/promo.png`.
 3. **Privacy**: the [single purpose and the permissions](#permissions-for-chrome) below. No remote code. Declare *web history* and
    *website content*, tick the three certifications, and give the address of `PRIVACY.md` on GitHub.
 4. **Distribution**: public, free, every country.
@@ -65,7 +65,12 @@ Then put the links to the two stores in the README.
 
 1. Raise `version` in `helper/Cargo.toml`, `extension/manifest.json` and `chrome/manifest.json`, then run the tests.
 2. Commit, push, and push a tag such as `v0.2.0`. Wait for the helper to be published, since the extension downloads the latest.
-3. Run `npm run build`, and upload the two files to the existing items in the stores.
+3. Run `npm run build`, and upload the two files to the existing items in the stores: **Upload New Version** on addons.mozilla.org,
+   **Package** on the Chrome Web Store.
+4. If they changed, update the [texts below](#texts), the screenshots and the privacy policy there too. addons.mozilla.org keeps its own copy
+   of the policy, while the Chrome Web Store has only its address.
+
+The stores update the extension by themselves, but nobody updates the helper: a new extension meets old helpers.
 
 ## Texts
 
@@ -75,7 +80,9 @@ Then put the links to the two stores in the README.
 
 ### Description
 
-> Farscreen detects the video in the page you are watching: HLS and DASH streams, video files, embedded players and popular video sites. When it finds one, the Farscreen icon appears, or turns blue in Chrome. Click it and choose the device to play on, with the audio and subtitles you prefer.
+> Farscreen detects the video in the page you are watching: HLS and DASH streams, video files, embedded players and popular video sites. When it finds one, the Farscreen icon appears, or turns blue in Chrome. Click it and choose the device to play on, with the audio and subtitles you prefer, or with subtitles of your own from an SRT or VTT file.
+>
+> While the video plays on the device, the same icon has its controls on every site: pause, jump, stop, or change video and subtitles.
 >
 > It groups the qualities of a stream into one entry, ignores decorative and protected videos, and lists videos only when the page really has more than one.
 >
@@ -85,19 +92,20 @@ Then put the links to the two stores in the README.
 
 ### Notes to reviewers
 
-> To test: install the helper with the command shown by the extension, open any page with a video and click the icon. DLNA players on the network are listed. Without the helper, a page explaining how to install it opens. No account is needed.
+> To test: install the helper with the command shown by the extension, open any page with a video and click the icon. DLNA players on the network are listed. Without the helper, the popup shows only how to install it. No account is needed.
 
 For Firefox, add:
 
 > - `webRequestBlocking` is used only for `filterResponseData` on HLS playlists. The data is passed through unmodified; reading it tells a main playlist from its individual qualities, and lists its languages, without a second request.
 > - `nativeMessaging` connects to the helper, whose source is in `helper/` in the public repository. It searches the network for DLNA players and serves video to the chosen one, which an extension cannot do.
 > - `storage` keeps the devices found and the languages chosen.
-> - `websiteContent` and `browsingActivity` are declared because the address of the chosen video, or of its page, and the page title are passed to the helper.
+> - Subtitles can be added by typing the path of an SRT or VTT file, which the helper reads, or a web address, which the extension fetches without cookies.
+> - `websiteContent` and `browsingActivity` are declared because the address of the chosen video, or of its page, the page title and the subtitles added are passed to the helper.
 
 ### Permissions for Chrome
 
 > - Single purpose: to play the video of the current page on another screen.
-> - Host access and `webRequest`: videos can be on any site, and their streams are recognized from the responses. Nothing is blocked or changed.
+> - Host access and `webRequest`: videos can be on any site, and their streams are recognized from the responses. Nothing is blocked or changed. Subtitles are fetched from the address that the user types.
 > - `webNavigation`: to forget a page's videos when the tab leaves it, and to know which site an embedded player belongs to.
 > - `nativeMessaging`: to talk to the helper, which finds DLNA players and serves video to the chosen one.
 > - `storage`: to keep the devices found and the languages chosen.
