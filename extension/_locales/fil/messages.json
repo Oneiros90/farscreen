@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Hinahanap ang video sa kasalukuyang page at pine-play ito sa ibang screen." },
+  "send": { "message": "I-play sa ibang screen" },
+  "chooseTitle": { "message": "Aling video?" },
+  "retryTitle": { "message": "Hindi nag-play? Sumubok ng ibang source" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Mga subtitle" },
+  "off": { "message": "Wala" },
+  "devicesTitle": { "message": "I-play sa" },
+  "noDevice": { "message": "Walang nakitang compatible na device. Tiyaking naka-on ito at nasa parehong network." },
+  "failed": { "message": "Hindi na-play ng device ang video na ito." },
+  "stop": { "message": "Ihinto" },
+  "missingTitle": { "message": "I-install ang helper" },
+  "missingText": { "message": "Para mahanap ang mga device mo at makapag-play ng mga video sa mga ito, kailangan ng extension na ito ng maliit na helper program. I-install ito sa pamamagitan ng pag-run ng command na ito sa terminal:" },
+  "copyHint": { "message": "I-click para kopyahin" },
+  "copied": { "message": "Nakopya" },
+  "missingThen": { "message": "Pagkatapos, bumalik sa video at i-click ulit ang icon ng Farscreen." }
+}

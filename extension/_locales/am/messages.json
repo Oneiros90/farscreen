@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "በገጹ ላይ ያለውን ቪዲዮ አግኝቶ በሌላ ማያ ገጽ ላይ ያጫውተዋል።" },
+  "send": { "message": "በሌላ ማያ ገጽ ላይ አጫውት" },
+  "chooseTitle": { "message": "የትኛው ቪዲዮ?" },
+  "retryTitle": { "message": "አልተጫወተም? ሌላ ምንጭ ይሞክሩ" },
+  "audio": { "message": "ድምፅ" },
+  "subtitles": { "message": "የግርጌ ጽሑፎች" },
+  "off": { "message": "ምንም" },
+  "devicesTitle": { "message": "አጫውት በ" },
+  "noDevice": { "message": "ተስማሚ መሣሪያ አልተገኘም። መብራቱንና በተመሳሳይ አውታረ መረብ ላይ መሆኑን ያረጋግጡ።" },
+  "failed": { "message": "መሣሪያው ይህን ቪዲዮ ማጫወት አልቻለም።" },
+  "stop": { "message": "አቁም" },
+  "missingTitle": { "message": "ረዳት ፕሮግራሙን ይጫኑ" },
+  "missingText": { "message": "መሣሪያዎችዎን ለማግኘትና ቪዲዮዎችን በእነሱ ላይ ለማጫወት ይህ ቅጥያ አነስተኛ ረዳት ፕሮግራም ያስፈልገዋል። ይህን ትእዛዝ በተርሚናል ውስጥ በማስኬድ ይጫኑት፦" },
+  "copyHint": { "message": "ለመቅዳት ጠቅ ያድርጉ" },
+  "copied": { "message": "ተቀድቷል" },
+  "missingThen": { "message": "ከዚያ ወደ ቪዲዮው ይመለሱና የFarscreen አዶን እንደገና ጠቅ ያድርጉ።" }
+}

@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Hutafuta video kwenye ukurasa na kuicheza kwenye skrini nyingine." },
+  "send": { "message": "Cheza kwenye skrini nyingine" },
+  "chooseTitle": { "message": "Video ipi?" },
+  "retryTitle": { "message": "Haikucheza? Jaribu chanzo kingine" },
+  "audio": { "message": "Sauti" },
+  "subtitles": { "message": "Manukuu" },
+  "off": { "message": "Hakuna" },
+  "devicesTitle": { "message": "Cheza kwenye" },
+  "noDevice": { "message": "Hakuna kifaa kinachooana kilichopatikana. Hakikisha kimewashwa na kiko kwenye mtandao uleule." },
+  "failed": { "message": "Kifaa hakikuweza kucheza video hii." },
+  "stop": { "message": "Simamisha" },
+  "missingTitle": { "message": "Sakinisha programu saidizi" },
+  "missingText": { "message": "Ili kupata vifaa vyako na kucheza video kwenye vifaa hivyo, kiendelezi hiki kinahitaji programu ndogo saidizi. Isakinishe kwa kutekeleza amri hii kwenye terminal:" },
+  "copyHint": { "message": "Bofya ili unakili" },
+  "copied": { "message": "Imenakiliwa" },
+  "missingThen": { "message": "Kisha rudi kwenye video na ubofye tena aikoni ya Farscreen." }
+}

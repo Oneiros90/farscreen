@@ -149,21 +149,31 @@ const helper = {
 
 // ---------- Devices ----------
 
+const MAX_DEVICES = 20;
 let devices = []; // The last one used comes first
 let playing = null; // The device in use
 let searching = false;
 let preferred = {}; // The last audio and subtitles chosen by hand, for the next episode
 
-const remembered = browser.storage.local.get({ devices: [], preferred: {} }).then((stored) => { ({ devices, preferred } = stored); });
+// The search describes a device anew each time, and its name or ID may have changed.
+const isSame = (a, b) => a.id === b.id || a.location === b.location;
+
+const remembered = browser.storage.local.get({ devices: [], preferred: {} }).then((stored) => {
+  preferred = stored.preferred;
+  devices = stored.devices.filter((device, i, all) => all.findIndex((x) => isSame(x, device)) === i);
+});
 const remember = () => browser.storage.local.set({ devices, preferred });
 
 function addDevice(device) {
-  const at = devices.findIndex((x) => x.id === device.id);
+  const at = devices.findIndex((x) => isSame(x, device));
   if (at < 0) devices.push(device);
   else devices[at] = device;
   device.found = true;
   showAll();
 }
+
+// While searching, those of the last time too. The one in use may be too busy to answer.
+const shownDevices = () => devices.filter((device) => searching || device.found || device.id === playing?.id);
 
 function setPlaying(device) {
   playing = device;
@@ -177,9 +187,9 @@ async function search(tabId) {
   for (const device of devices) device.found = false;
   showAll();
   try {
-    await helper.call("find");
-    // The one in use may be too busy to answer.
-    devices = devices.filter((device) => device.found || device.id === playing?.id);
+    await helper.call("find", { known: devices.map((device) => device.location) });
+    // Those that did not answer are not shown, but may be back next time.
+    devices.splice(MAX_DEVICES);
     remember();
   } catch (error) {
     if (error.missing) openMissing(tabId);
@@ -211,9 +221,11 @@ async function play(tabId, { url, device: deviceId, audio, subtitles }) {
         referer: Detect.refererOf(url, s), userAgent: navigator.userAgent,
       },
     });
-    devices = [device, ...devices.filter((x) => x !== device)];
+    // The search may have described it anew in the meantime.
+    const used = devices.find((x) => isSame(x, device)) || device;
+    devices = [used, ...devices.filter((x) => x !== used)];
     remember();
-    setPlaying(device);
+    setPlaying(used);
     tell(tabId, { type: "pause" });
     popups.get(tabId)?.postMessage({ close: true });
   } catch (error) {
@@ -238,7 +250,7 @@ const popups = new Map(); // tabId -> port
 function show(tabId) {
   const s = state(tabId);
   popups.get(tabId)?.postMessage({
-    videos: s.found, retry: wasSent(s), failed: !!s.failed, starting: s.starting, devices, playing: playing?.id, searching, preferred,
+    videos: s.found, retry: wasSent(s), failed: !!s.failed, starting: s.starting, devices: shownDevices(), playing: playing?.id, searching, preferred,
   });
 }
 
