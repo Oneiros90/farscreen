@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Găsește videoclipul din pagina curentă și îl redă pe alt ecran." },
+  "send": { "message": "Redă pe alt ecran" },
+  "chooseTitle": { "message": "Care videoclip?" },
+  "retryTitle": { "message": "Nu a pornit? Încearcă altă sursă" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Subtitrări" },
+  "off": { "message": "Niciuna" },
+  "devicesTitle": { "message": "Redă pe" },
+  "noDevice": { "message": "Nu s-a găsit niciun dispozitiv compatibil. Verifică dacă este pornit și în aceeași rețea." },
+  "failed": { "message": "Dispozitivul nu a putut reda acest videoclip." },
+  "stop": { "message": "Oprește" },
+  "missingTitle": { "message": "Instalează programul ajutător" },
+  "missingText": { "message": "Pentru a găsi dispozitive și a reda videoclipuri pe ele, această extensie are nevoie de un mic program ajutător. Instalează-l rulând această comandă în terminal:" },
+  "copyHint": { "message": "Clic pentru a copia" },
+  "copied": { "message": "Copiat" },
+  "missingThen": { "message": "Apoi revino la videoclip și dă clic din nou pe pictograma Farscreen." }
+}

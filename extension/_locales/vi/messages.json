@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Tìm video trên trang hiện tại và phát trên màn hình khác." },
+  "send": { "message": "Phát trên màn hình khác" },
+  "chooseTitle": { "message": "Video nào?" },
+  "retryTitle": { "message": "Video không phát? Hãy thử nguồn khác" },
+  "audio": { "message": "Âm thanh" },
+  "subtitles": { "message": "Phụ đề" },
+  "off": { "message": "Không có" },
+  "devicesTitle": { "message": "Phát trên" },
+  "noDevice": { "message": "Không tìm thấy thiết bị tương thích. Hãy kiểm tra xem thiết bị đã bật và ở cùng mạng chưa." },
+  "failed": { "message": "Thiết bị không thể phát video này." },
+  "stop": { "message": "Dừng" },
+  "missingTitle": { "message": "Cài đặt chương trình hỗ trợ" },
+  "missingText": { "message": "Để tìm thiết bị và phát video trên đó, tiện ích này cần một chương trình hỗ trợ nhỏ. Hãy cài đặt bằng cách chạy lệnh này trong cửa sổ dòng lệnh:" },
+  "copyHint": { "message": "Nhấp để sao chép" },
+  "copied": { "message": "Đã sao chép" },
+  "missingThen": { "message": "Sau đó quay lại video và nhấp lại vào biểu tượng Farscreen." }
+}

@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "查找当前页面中的视频，并在其他屏幕上播放。" },
+  "send": { "message": "在其他屏幕上播放" },
+  "chooseTitle": { "message": "选择哪个视频？" },
+  "retryTitle": { "message": "没有播放？请尝试其他来源" },
+  "audio": { "message": "音频" },
+  "subtitles": { "message": "字幕" },
+  "off": { "message": "无" },
+  "devicesTitle": { "message": "播放到" },
+  "noDevice": { "message": "未找到兼容的设备。请检查设备是否已开机并连接到同一网络。" },
+  "failed": { "message": "设备无法播放此视频。" },
+  "stop": { "message": "停止" },
+  "missingTitle": { "message": "安装辅助程序" },
+  "missingText": { "message": "此扩展需要一个小型辅助程序来查找设备并在设备上播放视频。请在终端中运行以下命令进行安装：" },
+  "copyHint": { "message": "点击复制" },
+  "copied": { "message": "已复制" },
+  "missingThen": { "message": "然后返回视频页面，再次点击 Farscreen 图标。" }
+}

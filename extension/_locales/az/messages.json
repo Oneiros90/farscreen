@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Cari səhifədəki videonu tapır və başqa ekranda oynadır." },
+  "send": { "message": "Başqa ekranda oynat" },
+  "chooseTitle": { "message": "Hansı video?" },
+  "retryTitle": { "message": "Oxudulmadı? Başqa mənbəni yoxlayın" },
+  "audio": { "message": "Səs" },
+  "subtitles": { "message": "Altyazılar" },
+  "off": { "message": "Yoxdur" },
+  "devicesTitle": { "message": "Burada oynat" },
+  "noDevice": { "message": "Uyğun cihaz tapılmadı. Onun yandırıldığını və eyni şəbəkədə olduğunu yoxlayın." },
+  "failed": { "message": "Cihaz bu videonu oynada bilmədi." },
+  "stop": { "message": "Dayandır" },
+  "missingTitle": { "message": "Köməkçi proqramı quraşdırın" },
+  "missingText": { "message": "Cihazları tapmaq və onlarda video oynatmaq üçün bu genişlənməyə kiçik köməkçi proqram lazımdır. Terminalda bu əmri icra edərək onu quraşdırın:" },
+  "copyHint": { "message": "Kopyalamaq üçün klikləyin" },
+  "copied": { "message": "Kopyalandı" },
+  "missingThen": { "message": "Sonra videoya qayıdın və Farscreen nişanını yenidən klikləyin." }
+}

@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Finn videoen på den gjeldande sida og spelar han av på ein annan skjerm." },
+  "send": { "message": "Spel av på ein annan skjerm" },
+  "chooseTitle": { "message": "Kva video?" },
+  "retryTitle": { "message": "Vart han ikkje spela av? Prøv ei anna kjelde" },
+  "audio": { "message": "Lyd" },
+  "subtitles": { "message": "Undertekstar" },
+  "off": { "message": "Ingen" },
+  "devicesTitle": { "message": "Spel av på" },
+  "noDevice": { "message": "Fann inga kompatibel eining. Kontroller at ho er på og på same nettverk." },
+  "failed": { "message": "Eininga kunne ikkje spele av denne videoen." },
+  "stop": { "message": "Stopp" },
+  "missingTitle": { "message": "Installer hjelpeprogrammet" },
+  "missingText": { "message": "For å finne einingar og spele av videoar på dei treng denne utvidinga eit lite hjelpeprogram. Installer det ved å køyre denne kommandoen i terminalen:" },
+  "copyHint": { "message": "Klikk for å kopiere" },
+  "copied": { "message": "Kopiert" },
+  "missingThen": { "message": "Gå så tilbake til videoen og klikk på Farscreen-ikonet igjen." }
+}

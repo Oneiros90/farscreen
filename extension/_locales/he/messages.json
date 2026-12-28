@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "מאתר את הסרטון בדף הנוכחי ומנגן אותו במסך אחר." },
+  "send": { "message": "ניגון במסך אחר" },
+  "chooseTitle": { "message": "איזה סרטון?" },
+  "retryTitle": { "message": "הסרטון לא התנגן? אפשר לנסות מקור אחר" },
+  "audio": { "message": "שמע" },
+  "subtitles": { "message": "כתוביות" },
+  "off": { "message": "ללא" },
+  "devicesTitle": { "message": "ניגון ב־" },
+  "noDevice": { "message": "לא נמצא מכשיר תואם. יש לבדוק שהוא דולק ומחובר לאותה רשת." },
+  "failed": { "message": "המכשיר לא הצליח לנגן את הסרטון." },
+  "stop": { "message": "עצירה" },
+  "missingTitle": { "message": "התקנת תוכנית העזר" },
+  "missingText": { "message": "כדי לאתר מכשירים ולנגן בהם סרטונים, ההרחבה זקוקה לתוכנית עזר קטנה. אפשר להתקין אותה על ידי הרצת הפקודה הזו במסוף:" },
+  "copyHint": { "message": "יש ללחוץ כדי להעתיק" },
+  "copied": { "message": "הועתק" },
+  "missingThen": { "message": "לאחר מכן יש לחזור לסרטון וללחוץ שוב על הסמל של Farscreen." }
+}

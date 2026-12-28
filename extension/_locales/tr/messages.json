@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Geçerli sayfadaki videoyu bulur ve başka bir ekranda oynatır." },
+  "send": { "message": "Başka bir ekranda oynat" },
+  "chooseTitle": { "message": "Hangi video?" },
+  "retryTitle": { "message": "Oynatılmadı mı? Başka bir kaynak deneyin" },
+  "audio": { "message": "Ses" },
+  "subtitles": { "message": "Altyazılar" },
+  "off": { "message": "Yok" },
+  "devicesTitle": { "message": "Şurada oynat" },
+  "noDevice": { "message": "Uyumlu cihaz bulunamadı. Açık ve aynı ağda olduğunu kontrol edin." },
+  "failed": { "message": "Cihaz bu videoyu oynatamadı." },
+  "stop": { "message": "Durdur" },
+  "missingTitle": { "message": "Yardımcı programı yükleyin" },
+  "missingText": { "message": "Cihazları bulmak ve üzerlerinde video oynatmak için bu eklentinin küçük bir yardımcı programa ihtiyacı var. Terminalde şu komutu çalıştırarak yükleyin:" },
+  "copyHint": { "message": "Kopyalamak için tıklayın" },
+  "copied": { "message": "Kopyalandı" },
+  "missingThen": { "message": "Ardından videoya dönüp Farscreen simgesine yeniden tıklayın." }
+}

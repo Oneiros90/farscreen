@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Atopa o vídeo da páxina actual e reprodúceo noutra pantalla." },
+  "send": { "message": "Reproducir noutra pantalla" },
+  "chooseTitle": { "message": "Que vídeo?" },
+  "retryTitle": { "message": "Non se reproduciu? Proba outra fonte" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Subtítulos" },
+  "off": { "message": "Ningún" },
+  "devicesTitle": { "message": "Reproducir en" },
+  "noDevice": { "message": "Non se atopou ningún dispositivo compatible. Comproba que estea acendido e na mesma rede." },
+  "failed": { "message": "O dispositivo non puido reproducir este vídeo." },
+  "stop": { "message": "Deter" },
+  "missingTitle": { "message": "Instala o programa auxiliar" },
+  "missingText": { "message": "Para atopar dispositivos e reproducir vídeos neles, esta extensión precisa un pequeno programa auxiliar. Instálao executando esta orde no terminal:" },
+  "copyHint": { "message": "Preme para copiar" },
+  "copied": { "message": "Copiado" },
+  "missingThen": { "message": "Despois volve ao vídeo e preme de novo na icona de Farscreen." }
+}

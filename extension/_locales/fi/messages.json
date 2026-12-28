@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Löytää nykyisen sivun videon ja toistaa sen toisella näytöllä." },
+  "send": { "message": "Toista toisella näytöllä" },
+  "chooseTitle": { "message": "Mikä video?" },
+  "retryTitle": { "message": "Eikö toisto alkanut? Kokeile toista lähdettä" },
+  "audio": { "message": "Ääni" },
+  "subtitles": { "message": "Tekstitys" },
+  "off": { "message": "Ei mitään" },
+  "devicesTitle": { "message": "Toista laitteessa" },
+  "noDevice": { "message": "Yhteensopivaa laitetta ei löytynyt. Tarkista, että se on päällä ja samassa verkossa." },
+  "failed": { "message": "Laite ei voinut toistaa tätä videota." },
+  "stop": { "message": "Pysäytä" },
+  "missingTitle": { "message": "Asenna apuohjelma" },
+  "missingText": { "message": "Tämä laajennus tarvitsee pienen apuohjelman laitteiden löytämiseen ja videoiden toistamiseen niissä. Asenna se suorittamalla tämä komento päätteessä:" },
+  "copyHint": { "message": "Kopioi napsauttamalla" },
+  "copied": { "message": "Kopioitu" },
+  "missingThen": { "message": "Palaa sitten videoon ja napsauta Farscreen-kuvaketta uudelleen." }
+}

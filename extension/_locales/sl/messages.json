@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Najde videoposnetek na trenutni strani in ga predvaja na drugem zaslonu." },
+  "send": { "message": "Predvajaj na drugem zaslonu" },
+  "chooseTitle": { "message": "Kateri videoposnetek?" },
+  "retryTitle": { "message": "Se ni predvajal? Poskusite z drugim virom" },
+  "audio": { "message": "Zvok" },
+  "subtitles": { "message": "Podnapisi" },
+  "off": { "message": "Brez" },
+  "devicesTitle": { "message": "Predvajaj na" },
+  "noDevice": { "message": "Ni najdene združljive naprave. Preverite, ali je vklopljena in v istem omrežju." },
+  "failed": { "message": "Naprava ni mogla predvajati tega videoposnetka." },
+  "stop": { "message": "Ustavi" },
+  "missingTitle": { "message": "Namestite pomožni program" },
+  "missingText": { "message": "Za iskanje naprav in predvajanje videoposnetkov na njih ta razširitev potrebuje majhen pomožni program. Namestite ga z zagonom tega ukaza v terminalu:" },
+  "copyHint": { "message": "Kliknite za kopiranje" },
+  "copied": { "message": "Kopirano" },
+  "missingThen": { "message": "Nato se vrnite na videoposnetek in znova kliknite ikono Farscreen." }
+}

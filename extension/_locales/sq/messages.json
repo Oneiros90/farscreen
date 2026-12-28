@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Gjen videon në faqen aktuale dhe e luan në një ekran tjetër." },
+  "send": { "message": "Luaj në një ekran tjetër" },
+  "chooseTitle": { "message": "Cila video?" },
+  "retryTitle": { "message": "Nuk u luajt? Provoni një burim tjetër" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Titra" },
+  "off": { "message": "Asnjë" },
+  "devicesTitle": { "message": "Luaj në" },
+  "noDevice": { "message": "Nuk u gjet asnjë pajisje e përputhshme. Kontrolloni që të jetë e ndezur dhe në të njëjtin rrjet." },
+  "failed": { "message": "Pajisja nuk mundi ta luante këtë video." },
+  "stop": { "message": "Ndal" },
+  "missingTitle": { "message": "Instaloni programin ndihmës" },
+  "missingText": { "message": "Për të gjetur pajisje dhe për të luajtur video në to, ky zgjerim ka nevojë për një program të vogël ndihmës. Instalojeni duke ekzekutuar këtë komandë në terminal:" },
+  "copyHint": { "message": "Klikoni për të kopjuar" },
+  "copied": { "message": "U kopjua" },
+  "missingThen": { "message": "Pastaj kthehuni te videoja dhe klikoni përsëri ikonën e Farscreen." }
+}

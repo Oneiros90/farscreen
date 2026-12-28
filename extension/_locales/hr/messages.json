@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Pronalazi videozapis na trenutačnoj stranici i reproducira ga na drugom zaslonu." },
+  "send": { "message": "Reproduciraj na drugom zaslonu" },
+  "chooseTitle": { "message": "Koji videozapis?" },
+  "retryTitle": { "message": "Nije se reproducirao? Pokušajte s drugim izvorom" },
+  "audio": { "message": "Zvuk" },
+  "subtitles": { "message": "Titlovi" },
+  "off": { "message": "Nema" },
+  "devicesTitle": { "message": "Reproduciraj na" },
+  "noDevice": { "message": "Nije pronađen kompatibilan uređaj. Provjerite je li uključen i na istoj mreži." },
+  "failed": { "message": "Uređaj nije mogao reproducirati ovaj videozapis." },
+  "stop": { "message": "Zaustavi" },
+  "missingTitle": { "message": "Instalirajte pomoćni program" },
+  "missingText": { "message": "Za pronalaženje uređaja i reprodukciju videozapisa na njima ovo proširenje treba mali pomoćni program. Instalirajte ga pokretanjem ove naredbe u terminalu:" },
+  "copyHint": { "message": "Kliknite za kopiranje" },
+  "copied": { "message": "Kopirano" },
+  "missingThen": { "message": "Zatim se vratite na videozapis i ponovno kliknite ikonu Farscreen." }
+}

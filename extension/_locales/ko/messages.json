@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "현재 페이지의 동영상을 찾아 다른 화면에서 재생합니다." },
+  "send": { "message": "다른 화면에서 재생" },
+  "chooseTitle": { "message": "어떤 동영상인가요?" },
+  "retryTitle": { "message": "재생되지 않았나요? 다른 소스를 사용해 보세요" },
+  "audio": { "message": "오디오" },
+  "subtitles": { "message": "자막" },
+  "off": { "message": "없음" },
+  "devicesTitle": { "message": "재생할 기기" },
+  "noDevice": { "message": "호환되는 기기를 찾지 못했습니다. 기기가 켜져 있고 같은 네트워크에 있는지 확인하세요." },
+  "failed": { "message": "기기에서 이 동영상을 재생하지 못했습니다." },
+  "stop": { "message": "중지" },
+  "missingTitle": { "message": "도우미 프로그램 설치" },
+  "missingText": { "message": "기기를 찾아 동영상을 재생하려면 작은 도우미 프로그램이 필요합니다. 터미널에서 다음 명령을 실행해 설치하세요:" },
+  "copyHint": { "message": "클릭하여 복사" },
+  "copied": { "message": "복사됨" },
+  "missingThen": { "message": "그런 다음 동영상으로 돌아가 Farscreen 아이콘을 다시 클릭하세요." }
+}

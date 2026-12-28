@@ -1,0 +1,17 @@
+{
+  "name": "farscreen",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "web-ext run --source-dir extension",
+    "start:chrome": "node scripts/chrome.mjs && web-ext run --source-dir dist/chrome --target chromium",
+    "test": "node --test tests/*.test.js",
+    "lint": "web-ext lint --source-dir extension --warnings-as-errors",
+    "build": "npm run build:firefox && npm run build:chrome",
+    "build:firefox": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename farscreen-firefox-{version}.zip",
+    "build:chrome": "node scripts/chrome.mjs --store && web-ext build --source-dir dist/chrome-store --artifacts-dir dist --overwrite-dest --filename farscreen-chrome-{version}.zip"
+  },
+  "devDependencies": {
+    "web-ext": "10.10.0"
+  }
+}

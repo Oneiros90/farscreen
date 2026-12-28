@@ -1,0 +1,48 @@
+# A tag such as v0.1.0 publishes the helper for every system. The extension's install page downloads it from there.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  helper:
+    strategy:
+      matrix:
+        include: # The names follow uname, which the install command asks
+          - { os: macos-latest, target: aarch64-apple-darwin, name: farscreen-Darwin-arm64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, name: farscreen-Darwin-x86_64 }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: farscreen-Linux-x86_64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: farscreen-Linux-aarch64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: farscreen-Windows-x86_64.exe }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: helper
+    env:
+      RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: |
+          file=target/${{ matrix.target }}/release/farscreen
+          mv "$file${{ contains(matrix.target, 'windows') && '.exe' || '' }}" "../${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+  publish:
+    needs: helper
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: files
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

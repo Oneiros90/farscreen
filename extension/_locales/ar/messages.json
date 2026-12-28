@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "يعثر على الفيديو في الصفحة الحالية ويشغّله على شاشة أخرى." },
+  "send": { "message": "التشغيل على شاشة أخرى" },
+  "chooseTitle": { "message": "أي فيديو؟" },
+  "retryTitle": { "message": "لم يعمل الفيديو؟ جرّب مصدرًا آخر" },
+  "audio": { "message": "الصوت" },
+  "subtitles": { "message": "الترجمة" },
+  "off": { "message": "بلا" },
+  "devicesTitle": { "message": "التشغيل على" },
+  "noDevice": { "message": "لم يُعثر على جهاز متوافق. تأكد من أنه يعمل ومتصل بالشبكة نفسها." },
+  "failed": { "message": "تعذّر على الجهاز تشغيل هذا الفيديو." },
+  "stop": { "message": "إيقاف" },
+  "missingTitle": { "message": "تثبيت البرنامج المساعد" },
+  "missingText": { "message": "للعثور على الأجهزة وتشغيل الفيديو عليها، تحتاج هذه الإضافة إلى برنامج مساعد صغير. ثبّته بتشغيل هذا الأمر في الطرفية:" },
+  "copyHint": { "message": "انقر للنسخ" },
+  "copied": { "message": "تم النسخ" },
+  "missingThen": { "message": "ثم عُد إلى الفيديو وانقر على أيقونة Farscreen مرة أخرى." }
+}

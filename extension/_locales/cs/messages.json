@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Najde video na aktuální stránce a přehraje ho na jiné obrazovce." },
+  "send": { "message": "Přehrát na jiné obrazovce" },
+  "chooseTitle": { "message": "Které video?" },
+  "retryTitle": { "message": "Nepřehrálo se? Zkuste jiný zdroj" },
+  "audio": { "message": "Zvuk" },
+  "subtitles": { "message": "Titulky" },
+  "off": { "message": "Žádné" },
+  "devicesTitle": { "message": "Přehrát na" },
+  "noDevice": { "message": "Nebylo nalezeno žádné kompatibilní zařízení. Zkontrolujte, zda je zapnuté a ve stejné síti." },
+  "failed": { "message": "Zařízení toto video nedokázalo přehrát." },
+  "stop": { "message": "Zastavit" },
+  "missingTitle": { "message": "Nainstalujte pomocný program" },
+  "missingText": { "message": "K vyhledání zařízení a přehrávání videí na nich potřebuje toto rozšíření malý pomocný program. Nainstalujte ho spuštěním tohoto příkazu v terminálu:" },
+  "copyHint": { "message": "Kliknutím zkopírujete" },
+  "copied": { "message": "Zkopírováno" },
+  "missingThen": { "message": "Pak se vraťte k videu a znovu klikněte na ikonu Farscreen." }
+}

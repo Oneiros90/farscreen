@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Hittar videon på den aktuella sidan och spelar upp den på en annan skärm." },
+  "send": { "message": "Spela upp på en annan skärm" },
+  "chooseTitle": { "message": "Vilken video?" },
+  "retryTitle": { "message": "Spelades den inte upp? Prova en annan källa" },
+  "audio": { "message": "Ljud" },
+  "subtitles": { "message": "Undertexter" },
+  "off": { "message": "Inga" },
+  "devicesTitle": { "message": "Spela upp på" },
+  "noDevice": { "message": "Ingen kompatibel enhet hittades. Kontrollera att den är på och i samma nätverk." },
+  "failed": { "message": "Enheten kunde inte spela upp videon." },
+  "stop": { "message": "Stoppa" },
+  "missingTitle": { "message": "Installera hjälpprogrammet" },
+  "missingText": { "message": "För att hitta enheter och spela upp videor på dem behöver tillägget ett litet hjälpprogram. Installera det genom att köra det här kommandot i terminalen:" },
+  "copyHint": { "message": "Klicka för att kopiera" },
+  "copied": { "message": "Kopierat" },
+  "missingThen": { "message": "Gå sedan tillbaka till videon och klicka på Farscreen-ikonen igen." }
+}

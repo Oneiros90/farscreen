@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Troba el vídeo de la pàgina actual i el reprodueix en una altra pantalla." },
+  "send": { "message": "Reprodueix en una altra pantalla" },
+  "chooseTitle": { "message": "Quin vídeo?" },
+  "retryTitle": { "message": "No s'ha reproduït? Prova una altra font" },
+  "audio": { "message": "Àudio" },
+  "subtitles": { "message": "Subtítols" },
+  "off": { "message": "Cap" },
+  "devicesTitle": { "message": "Reprodueix a" },
+  "noDevice": { "message": "No s'ha trobat cap dispositiu compatible. Comproveu que estigui encès i a la mateixa xarxa." },
+  "failed": { "message": "El dispositiu no ha pogut reproduir aquest vídeo." },
+  "stop": { "message": "Atura" },
+  "missingTitle": { "message": "Instal·leu el programa auxiliar" },
+  "missingText": { "message": "Per trobar dispositius i reproduir-hi vídeos, aquesta extensió necessita un petit programa auxiliar. Instal·leu-lo executant aquesta ordre al terminal:" },
+  "copyHint": { "message": "Fes clic per copiar" },
+  "copied": { "message": "Copiat" },
+  "missingThen": { "message": "Després torneu al vídeo i feu clic de nou a la icona de Farscreen." }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 22 88 88">
+  <style>
+    :root { --ink: #5b5b66 }
+    @media (prefers-color-scheme: dark) { :root { --ink: #fbfbfe } }
+    path, .foot { fill: var(--ink) }
+    .screen { fill: none; stroke: var(--ink); stroke-width: 8 }
+  </style>
+  <rect class="screen" x="24" y="30" width="80" height="54" rx="9"/>
+  <path d="M55 45v24a3 3 0 0 0 4.600 2.500l19-12a3 3 0 0 0 0-5l-19-12A3 3 0 0 0 55 45Z"/>
+  <rect class="foot" x="42" y="94" width="44" height="8" rx="4"/>
+</svg>

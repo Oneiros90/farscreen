@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Mencari video pada halaman semasa dan memainkannya pada skrin lain." },
+  "send": { "message": "Mainkan pada skrin lain" },
+  "chooseTitle": { "message": "Video yang mana?" },
+  "retryTitle": { "message": "Video tidak dimainkan? Cuba sumber lain" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Sari kata" },
+  "off": { "message": "Tiada" },
+  "devicesTitle": { "message": "Mainkan di" },
+  "noDevice": { "message": "Tiada peranti yang serasi ditemui. Pastikan peranti dihidupkan dan berada pada rangkaian yang sama." },
+  "failed": { "message": "Peranti tidak dapat memainkan video ini." },
+  "stop": { "message": "Henti" },
+  "missingTitle": { "message": "Pasang program pembantu" },
+  "missingText": { "message": "Untuk mencari peranti dan memainkan video padanya, sambungan ini memerlukan program pembantu yang kecil. Pasangkannya dengan menjalankan perintah ini di terminal:" },
+  "copyHint": { "message": "Klik untuk menyalin" },
+  "copied": { "message": "Disalin" },
+  "missingThen": { "message": "Kemudian kembali ke video dan klik ikon Farscreen sekali lagi." }
+}

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 2,
+  "name": "__MSG_name__",
+  "version": "0.1.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "farscreen@oneiros90.github.io",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": { "required": ["websiteContent", "browsingActivity"] }
+    }
+  },
+  "incognito": "not_allowed",
+  "permissions": ["<all_urls>", "webRequest", "webRequestBlocking", "webNavigation", "nativeMessaging", "storage"],
+  "icons": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "background": { "scripts": ["platform.js", "detect.js", "background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "page_action": {
+    "default_title": "__MSG_send__",
+    "default_icon": "icons/action.svg",
+    "default_popup": "choose.html"
+  }
+}

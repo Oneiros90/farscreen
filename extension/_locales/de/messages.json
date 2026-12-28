@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Findet das Video auf der aktuellen Seite und spielt es auf einem anderen Bildschirm ab." },
+  "send": { "message": "Auf einem anderen Bildschirm abspielen" },
+  "chooseTitle": { "message": "Welches Video?" },
+  "retryTitle": { "message": "Keine Wiedergabe? Andere Quelle versuchen" },
+  "audio": { "message": "Ton" },
+  "subtitles": { "message": "Untertitel" },
+  "off": { "message": "Keine" },
+  "devicesTitle": { "message": "Abspielen auf" },
+  "noDevice": { "message": "Kein kompatibles Gerät gefunden. Prüfe, ob es eingeschaltet und im selben Netzwerk ist." },
+  "failed": { "message": "Das Gerät konnte dieses Video nicht abspielen." },
+  "stop": { "message": "Stoppen" },
+  "missingTitle": { "message": "Hilfsprogramm installieren" },
+  "missingText": { "message": "Um Geräte zu finden und Videos darauf abzuspielen, braucht diese Erweiterung ein kleines Hilfsprogramm. Installiere es mit diesem Befehl im Terminal:" },
+  "copyHint": { "message": "Zum Kopieren klicken" },
+  "copied": { "message": "Kopiert" },
+  "missingThen": { "message": "Kehre dann zum Video zurück und klicke erneut auf das Farscreen-Symbol." }
+}

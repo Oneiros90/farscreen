@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Randa vaizdo įrašą dabartiniame puslapyje ir paleidžia jį kitame ekrane." },
+  "send": { "message": "Leisti kitame ekrane" },
+  "chooseTitle": { "message": "Kurį vaizdo įrašą?" },
+  "retryTitle": { "message": "Nepaleista? Išbandykite kitą šaltinį" },
+  "audio": { "message": "Garsas" },
+  "subtitles": { "message": "Subtitrai" },
+  "off": { "message": "Nėra" },
+  "devicesTitle": { "message": "Leisti per" },
+  "noDevice": { "message": "Nerasta suderinamo įrenginio. Patikrinkite, ar jis įjungtas ir tame pačiame tinkle." },
+  "failed": { "message": "Įrenginys negalėjo paleisti šio vaizdo įrašo." },
+  "stop": { "message": "Stabdyti" },
+  "missingTitle": { "message": "Įdiekite pagalbinę programą" },
+  "missingText": { "message": "Kad rastų įrenginius ir leistų juose vaizdo įrašus, šiam plėtiniui reikia nedidelės pagalbinės programos. Įdiekite ją terminale paleisdami šią komandą:" },
+  "copyHint": { "message": "Spustelėkite, kad nukopijuotumėte" },
+  "copied": { "message": "Nukopijuota" },
+  "missingThen": { "message": "Tada grįžkite prie vaizdo įrašo ir dar kartą spustelėkite „Farscreen“ piktogramą." }
+}

@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Vindt de video op de huidige pagina en speelt die af op een ander scherm." },
+  "send": { "message": "Afspelen op een ander scherm" },
+  "chooseTitle": { "message": "Welke video?" },
+  "retryTitle": { "message": "Werd de video niet afgespeeld? Probeer een andere bron" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Ondertiteling" },
+  "off": { "message": "Geen" },
+  "devicesTitle": { "message": "Afspelen op" },
+  "noDevice": { "message": "Geen compatibel apparaat gevonden. Controleer of het aanstaat en op hetzelfde netwerk zit." },
+  "failed": { "message": "Het apparaat kon deze video niet afspelen." },
+  "stop": { "message": "Stoppen" },
+  "missingTitle": { "message": "Installeer het hulpprogramma" },
+  "missingText": { "message": "Om apparaten te vinden en er video's op af te spelen, heeft deze extensie een klein hulpprogramma nodig. Installeer het door deze opdracht in de terminal uit te voeren:" },
+  "copyHint": { "message": "Klik om te kopiëren" },
+  "copied": { "message": "Gekopieerd" },
+  "missingThen": { "message": "Ga daarna terug naar de video en klik opnieuw op het Farscreen-pictogram." }
+}

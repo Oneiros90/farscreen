@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Trouve la vidéo de la page actuelle et la lit sur un autre écran." },
+  "send": { "message": "Lire sur un autre écran" },
+  "chooseTitle": { "message": "Quelle vidéo ?" },
+  "retryTitle": { "message": "La lecture n'a pas démarré ? Essayez une autre source" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Sous-titres" },
+  "off": { "message": "Aucun" },
+  "devicesTitle": { "message": "Lire sur" },
+  "noDevice": { "message": "Aucun appareil compatible trouvé. Vérifiez qu'il est allumé et sur le même réseau." },
+  "failed": { "message": "L'appareil n'a pas pu lire cette vidéo." },
+  "stop": { "message": "Arrêter" },
+  "missingTitle": { "message": "Installez le programme auxiliaire" },
+  "missingText": { "message": "Pour trouver vos appareils et y lire des vidéos, cette extension a besoin d'un petit programme auxiliaire. Installez-le en exécutant cette commande dans le terminal :" },
+  "copyHint": { "message": "Cliquer pour copier" },
+  "copied": { "message": "Copié" },
+  "missingThen": { "message": "Revenez ensuite à la vidéo et cliquez de nouveau sur l'icône de Farscreen." }
+}

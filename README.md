@@ -1,0 +1,148 @@
+# <img src="docs/icon.svg" width="28" alt=""> Farscreen
+
+An extension for Firefox and Chrome that finds the video on the current page and plays it on another screen, without leaving the browser.
+
+When a page has a video, a small icon appears in the address bar of Firefox. In Chrome it is in the toolbar, and lights up.
+Click it, then click the device to play on.
+
+![The icon in the address bar of Firefox](docs/address-bar.png)
+
+- **Several languages?** Choose the audio and the subtitles first, when the video offers them.
+- **Several videos on the page?** Pick one from the list.
+- **It didn't play?** Open the icon again to try another source for the same video, such as the page itself.
+- **Want to stop?** Open the icon again and click *Stop*. Pause and volume are on the device's own remote.
+
+## Requirements
+
+- Firefox 142 or later, or Chrome 126 or later. Chromium and Edge should work like Chrome.
+- A device that plays video over DLNA, on the same network: many smart TVs, and some set-top boxes, projectors and media centers.
+  Apple TV and Chromecast do not use DLNA and are not supported.
+- The helper, a small program that finds the devices and serves them the videos, because an extension cannot.
+- Optional: [yt-dlp](https://github.com/yt-dlp/yt-dlp) for YouTube and other video sites, and [ffmpeg](https://ffmpeg.org/)
+  for videos the device cannot play as they are. YouTube needs both, and [Deno](https://deno.com/).
+
+Farscreen is young, and devices differ a lot. If something does not work on yours, please open an issue with its model and your system.
+
+### Installing the helper
+
+The same helper serves every browser. It installs itself for the current user, without administrator rights, and the
+extension shows how when it is missing. To update it, install it again.
+
+**macOS and Linux**, in the terminal:
+
+```bash
+curl -fsSLo /tmp/farscreen https://github.com/Oneiros90/farscreen/releases/latest/download/farscreen-$(uname -s)-$(uname -m) && chmod +x /tmp/farscreen && /tmp/farscreen install
+```
+
+**Windows**, in the terminal:
+
+```powershell
+powershell -c "cd ([IO.Path]::GetTempPath()); irm https://github.com/Oneiros90/farscreen/releases/latest/download/farscreen-Windows-x86_64.exe -OutFile farscreen.exe; .\farscreen.exe install"
+```
+
+Or download [the same file](https://github.com/Oneiros90/farscreen/releases/latest/download/farscreen-Windows-x86_64.exe) and open it.
+It is not signed, so Windows may ask for confirmation.
+
+It copies itself here, and tells each browser it finds where it is:
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Farscreen` |
+| Linux | `~/.local/share/farscreen` |
+| Windows | `%LOCALAPPDATA%\Farscreen` |
+
+- If you add another browser later, install the helper again.
+- If the system asks, allow the browser to find devices on the local network, and Farscreen to receive connections: that is
+  how the device gets the video. A firewall on Linux has to let the device in too.
+- On Linux, browsers installed from Snap or Flatpak may not be able to start the helper.
+- To remove the helper, run it with `uninstall` instead of `install`.
+
+The browser starts the helper when you open the icon, and closes it when the browser quits.
+
+## How a video gets to the device
+
+The helper tries the lightest way first, and moves on until the device reports that the video is moving:
+
+| Way | When | The computer must stay on | Seeking |
+| --- | --- | --- | --- |
+| Direct | HLS streams with a single audio track and no subtitles | No | Yes |
+| Arranged | HLS streams with tracks to choose from | Yes | Yes |
+| Relayed | Video files, and streams that check which site asks for them | Yes | Yes |
+| Converted | Everything else, repackaged by `ffmpeg` | Yes | No |
+
+YouTube is always converted: its picture and sound come separately. It goes up to 1080p. A conversion uses a temporary
+file as large as the video, which disappears at the end. If the site or the device drops a video half way, the helper
+tries to resume it, except that a device which drops a converted video has to be started again.
+
+The device gets one subtitle track at a time, because some TVs hang on two. To change track, choose it and click the
+device again: the video goes on from where it was. Videos that have to be converted lose their subtitles.
+
+It does not work with DRM-protected video (Netflix, Disney+, Prime Video and similar), with sites that need your login
+(cookies are never read), or in private windows.
+
+## Privacy
+
+Nothing is sent until you click a device. Then the address of the video, the title of the page and the name of the site
+go to the helper on your computer, which contacts only that site and your device. There are no analytics.
+The extension remembers the devices it found and the languages you chose. While the helper serves a video, only the
+chosen device can fetch it.
+
+| Permission | Why |
+| --- | --- |
+| Access your data for all websites | Videos can be on any site |
+| Access browser activity during navigation | To forget a page's videos when you leave it |
+| Exchange messages with other programs | To talk to the helper |
+
+## Development
+
+```bash
+npm ci
+npm start              # Firefox with the extension loaded
+npm run start:chrome   # the same with Chrome
+npm test
+npm run lint
+npm run build          # dist/farscreen-firefox-<version>.zip and dist/farscreen-chrome-<version>.zip
+```
+
+The extension is in `extension/`, ready for Firefox. The version for Chrome is the same folder with the few files of
+`chrome/` over it, put together in `dist/chrome`. If your Chrome does not load it from the command line, open
+`chrome://extensions`, turn on developer mode and load that folder.
+
+```bash
+cd helper
+cargo run -- install   # build the helper and let the browsers use it
+cargo test
+```
+
+| File | Role |
+| --- | --- |
+| `extension/detect.js` | Decides which videos a page offers (pure functions, unit tested) |
+| `extension/content.js` | Reports `<video>` elements, including those in shadow DOM |
+| `extension/background.js` | Watches for stream playlists, shows the icon, talks to the helper |
+| `extension/choose.html`, `extension/missing.html` | The list of devices and the install page |
+| `extension/platform.js`, `chrome/platform.js` | What each browser does in its own way |
+| `extension/_locales/` | The interface in 53 languages |
+| `helper/src/device.rs` | Finds the devices and commands them |
+| `helper/src/session.rs` | Chooses how to play a video, and follows it to the end |
+| `helper/src/server.rs`, `conversion.rs` | Serve a video to the device, as it is or through `ffmpeg` |
+| `helper/src/hls.rs`, `site.rs` | Read HLS playlists and the answers of `yt-dlp` |
+| `helper/src/browser.rs`, `install.rs` | Talk to the extension, and install the helper |
+
+The helper also works in a terminal, which helps when a video does not play:
+
+```bash
+farscreen find
+farscreen play living https://example.com/video.m3u8 hls
+```
+
+### Translations
+
+To add a language, copy `extension/_locales/en/messages.json` into a folder named after its
+[locale code](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/Internationalization) and translate each `message`.
+`npm test` checks that nothing is missing. Corrections from native speakers are welcome: most translations have not been reviewed by one.
+
+See [docs/publishing.md](docs/publishing.md) for releases.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="choose">
+  <section id="videos" hidden>
+    <h1></h1>
+    <ul></ul>
+  </section>
+  <section id="tracks" hidden>
+    <label><span data-i18n="audio"></span><select id="audio"></select></label>
+    <label><span data-i18n="subtitles"></span><select id="subtitles"></select></label>
+  </section>
+  <section id="devices">
+    <h1 data-i18n="devicesTitle"></h1>
+    <ul></ul>
+    <p id="none" data-i18n="noDevice" hidden></p>
+    <p id="failed" role="alert" data-i18n="failed" hidden></p>
+    <progress></progress>
+  </section>
+  <script src="i18n.js"></script>
+  <script src="choose.js"></script>
+</body>
+</html>

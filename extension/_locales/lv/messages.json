@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Atrod video pašreizējā lapā un atskaņo to citā ekrānā." },
+  "send": { "message": "Atskaņot citā ekrānā" },
+  "chooseTitle": { "message": "Kurš video?" },
+  "retryTitle": { "message": "Vai video netika atskaņots? Izmēģiniet citu avotu" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Subtitri" },
+  "off": { "message": "Nav" },
+  "devicesTitle": { "message": "Atskaņot" },
+  "noDevice": { "message": "Nav atrasta saderīga ierīce. Pārbaudiet, vai tā ir ieslēgta un tajā pašā tīklā." },
+  "failed": { "message": "Ierīce nevarēja atskaņot šo video." },
+  "stop": { "message": "Apturēt" },
+  "missingTitle": { "message": "Instalējiet palīgprogrammu" },
+  "missingText": { "message": "Lai atrastu ierīces un atskaņotu tajās video, šim paplašinājumam ir nepieciešama neliela palīgprogramma. Instalējiet to, terminālī izpildot šo komandu:" },
+  "copyHint": { "message": "Noklikšķiniet, lai kopētu" },
+  "copied": { "message": "Nokopēts" },
+  "missingThen": { "message": "Pēc tam atgriezieties pie video un vēlreiz noklikšķiniet uz Farscreen ikonas." }
+}

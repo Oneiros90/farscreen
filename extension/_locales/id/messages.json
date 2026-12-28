@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Menemukan video di halaman saat ini dan memutarnya di layar lain." },
+  "send": { "message": "Putar di layar lain" },
+  "chooseTitle": { "message": "Video yang mana?" },
+  "retryTitle": { "message": "Video tidak diputar? Coba sumber lain" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Takarir" },
+  "off": { "message": "Tidak ada" },
+  "devicesTitle": { "message": "Putar di" },
+  "noDevice": { "message": "Tidak ada perangkat yang kompatibel. Pastikan perangkat menyala dan berada di jaringan yang sama." },
+  "failed": { "message": "Perangkat tidak dapat memutar video ini." },
+  "stop": { "message": "Hentikan" },
+  "missingTitle": { "message": "Instal program pembantu" },
+  "missingText": { "message": "Untuk menemukan perangkat dan memutar video di sana, ekstensi ini memerlukan program pembantu kecil. Instal dengan menjalankan perintah ini di terminal:" },
+  "copyHint": { "message": "Klik untuk menyalin" },
+  "copied": { "message": "Tersalin" },
+  "missingThen": { "message": "Lalu kembali ke video dan klik lagi ikon Farscreen." }
+}

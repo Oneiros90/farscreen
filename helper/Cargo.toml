@@ -1,0 +1,22 @@
+[package]
+name = "farscreen"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Plays videos from the browser on the DLNA devices of the local network"
+repository = "https://github.com/Oneiros90/farscreen"
+
+[dependencies]
+getrandom = "0.3"
+if-addrs = "0.13"
+serde_json = "1"
+socket2 = "0.5"
+# Version 2 can give up on a connection that stalls, however long the whole download takes.
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+url = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

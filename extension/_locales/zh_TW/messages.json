@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "尋找目前頁面中的影片，並在其他螢幕上播放。" },
+  "send": { "message": "在其他螢幕上播放" },
+  "chooseTitle": { "message": "選擇哪部影片？" },
+  "retryTitle": { "message": "沒有播放？請嘗試其他來源" },
+  "audio": { "message": "音訊" },
+  "subtitles": { "message": "字幕" },
+  "off": { "message": "無" },
+  "devicesTitle": { "message": "播放到" },
+  "noDevice": { "message": "找不到相容的裝置。請確認裝置已開啟並連線到相同的網路。" },
+  "failed": { "message": "裝置無法播放這部影片。" },
+  "stop": { "message": "停止" },
+  "missingTitle": { "message": "安裝輔助程式" },
+  "missingText": { "message": "此擴充套件需要一個小型輔助程式來尋找裝置並在裝置上播放影片。請在終端機執行以下指令來安裝：" },
+  "copyHint": { "message": "點擊以複製" },
+  "copied": { "message": "已複製" },
+  "missingThen": { "message": "接著返回影片，再次點擊 Farscreen 圖示。" }
+}

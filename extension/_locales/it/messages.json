@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Trova il video nella pagina e lo riproduce su un altro schermo." },
+  "send": { "message": "Riproduci su un altro schermo" },
+  "chooseTitle": { "message": "Quale video?" },
+  "retryTitle": { "message": "Non è partito? Prova un'altra sorgente" },
+  "audio": { "message": "Audio" },
+  "subtitles": { "message": "Sottotitoli" },
+  "off": { "message": "Nessuno" },
+  "devicesTitle": { "message": "Riproduci su" },
+  "noDevice": { "message": "Nessun dispositivo compatibile trovato. Controlla che sia acceso e sulla stessa rete." },
+  "failed": { "message": "Il dispositivo non è riuscito a riprodurre questo video." },
+  "stop": { "message": "Interrompi" },
+  "missingTitle": { "message": "Installa il programma di supporto" },
+  "missingText": { "message": "Per trovare i dispositivi e riprodurre i video, questa estensione ha bisogno di un piccolo programma di supporto. Installalo eseguendo questo comando nel terminale:" },
+  "copyHint": { "message": "Fai clic per copiare" },
+  "copied": { "message": "Copiato" },
+  "missingThen": { "message": "Poi torna al video e fai di nuovo clic sull'icona di Farscreen." }
+}

@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "ویدیوی صفحهٔ کنونی را پیدا و در صفحه‌نمایشی دیگر پخش می‌کند." },
+  "send": { "message": "پخش در صفحه‌نمایشی دیگر" },
+  "chooseTitle": { "message": "کدام ویدیو؟" },
+  "retryTitle": { "message": "پخش نشد؟ منبع دیگری را امتحان کنید" },
+  "audio": { "message": "صدا" },
+  "subtitles": { "message": "زیرنویس" },
+  "off": { "message": "هیچ‌کدام" },
+  "devicesTitle": { "message": "پخش در" },
+  "noDevice": { "message": "دستگاه سازگاری پیدا نشد. بررسی کنید که روشن و در همین شبکه باشد." },
+  "failed": { "message": "دستگاه نتوانست این ویدیو را پخش کند." },
+  "stop": { "message": "توقف" },
+  "missingTitle": { "message": "نصب برنامهٔ کمکی" },
+  "missingText": { "message": "این افزونه برای یافتن دستگاه‌ها و پخش ویدیو در آن‌ها به یک برنامهٔ کمکی کوچک نیاز دارد. با اجرای این فرمان در پایانه آن را نصب کنید:" },
+  "copyHint": { "message": "برای رونوشت کلیک کنید" },
+  "copied": { "message": "رونوشت شد" },
+  "missingThen": { "message": "سپس به ویدیو برگردید و دوباره روی نماد Farscreen کلیک کنید." }
+}

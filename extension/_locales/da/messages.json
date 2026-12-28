@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Finder videoen på den aktuelle side og afspiller den på en anden skærm." },
+  "send": { "message": "Afspil på en anden skærm" },
+  "chooseTitle": { "message": "Hvilken video?" },
+  "retryTitle": { "message": "Blev den ikke afspillet? Prøv en anden kilde" },
+  "audio": { "message": "Lyd" },
+  "subtitles": { "message": "Undertekster" },
+  "off": { "message": "Ingen" },
+  "devicesTitle": { "message": "Afspil på" },
+  "noDevice": { "message": "Der blev ikke fundet en kompatibel enhed. Kontrollér, at den er tændt og på samme netværk." },
+  "failed": { "message": "Enheden kunne ikke afspille videoen." },
+  "stop": { "message": "Stop" },
+  "missingTitle": { "message": "Installer hjælpeprogrammet" },
+  "missingText": { "message": "For at finde enheder og afspille videoer på dem skal denne udvidelse bruge et lille hjælpeprogram. Installer det ved at køre denne kommando i terminalen:" },
+  "copyHint": { "message": "Klik for at kopiere" },
+  "copied": { "message": "Kopieret" },
+  "missingThen": { "message": "Gå derefter tilbage til videoen, og klik på Farscreen-ikonet igen." }
+}

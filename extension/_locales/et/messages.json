@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "Leiab praegusel lehel oleva video ja esitab selle teisel ekraanil." },
+  "send": { "message": "Esita teisel ekraanil" },
+  "chooseTitle": { "message": "Milline video?" },
+  "retryTitle": { "message": "Kas video ei käivitunud? Proovi teist allikat" },
+  "audio": { "message": "Heli" },
+  "subtitles": { "message": "Subtiitrid" },
+  "off": { "message": "Puuduvad" },
+  "devicesTitle": { "message": "Esita seadmes" },
+  "noDevice": { "message": "Ühilduvat seadet ei leitud. Kontrolli, et see oleks sisse lülitatud ja samas võrgus." },
+  "failed": { "message": "Seade ei saanud seda videot esitada." },
+  "stop": { "message": "Peata" },
+  "missingTitle": { "message": "Paigalda abiprogramm" },
+  "missingText": { "message": "Seadmete leidmiseks ja neis videote esitamiseks vajab see laiendus väikest abiprogrammi. Paigalda see, käivitades terminalis selle käsu:" },
+  "copyHint": { "message": "Kopeerimiseks klõpsa" },
+  "copied": { "message": "Kopeeritud" },
+  "missingThen": { "message": "Seejärel mine tagasi video juurde ja klõpsa uuesti Farscreeni ikooni." }
+}

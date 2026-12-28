@@ -1,0 +1,19 @@
+{
+  "name": { "message": "Farscreen" },
+  "description": { "message": "現在のページの動画を見つけて、別の画面で再生します。" },
+  "send": { "message": "別の画面で再生" },
+  "chooseTitle": { "message": "どの動画ですか？" },
+  "retryTitle": { "message": "再生されませんでしたか？別のソースをお試しください" },
+  "audio": { "message": "音声" },
+  "subtitles": { "message": "字幕" },
+  "off": { "message": "なし" },
+  "devicesTitle": { "message": "再生先" },
+  "noDevice": { "message": "対応するデバイスが見つかりません。電源が入っていて、同じネットワークにあることを確認してください。" },
+  "failed": { "message": "デバイスでこの動画を再生できませんでした。" },
+  "stop": { "message": "停止" },
+  "missingTitle": { "message": "補助プログラムのインストール" },
+  "missingText": { "message": "デバイスを見つけて動画を再生するには、小さな補助プログラムが必要です。ターミナルで次のコマンドを実行してインストールしてください:" },
+  "copyHint": { "message": "クリックしてコピー" },
+  "copied": { "message": "コピーしました" },
+  "missingThen": { "message": "その後、動画に戻り、Farscreen のアイコンをもう一度クリックしてください。" }
+}
