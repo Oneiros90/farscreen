@@ -2,11 +2,11 @@
 
 use crate::log;
 use crate::server::{Request, STREAMED, TS_MIME};
-use crate::util::{command, output_within, Result};
+use crate::util::{command, fail, output_within, Result};
 use crate::web::{Headers, USER_AGENT};
 use serde_json::Value;
 use std::fs::{File, OpenOptions};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::process::{Child, ChildStdout, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -28,7 +28,11 @@ pub struct Codecs {
 }
 
 fn header_lines(headers: &Headers) -> String {
-    headers.iter().filter(|(name, _)| !name.eq_ignore_ascii_case("user-agent")).map(|(name, value)| format!("{name}: {value}\r\n")).collect()
+    headers
+        .iter()
+        .filter(|(name, _)| !name.eq_ignore_ascii_case("user-agent"))
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect()
 }
 
 fn user_agent(headers: &Headers) -> &str {
@@ -45,6 +49,29 @@ pub fn probe(url: &str, headers: &Headers) -> Codecs {
         Some(streams.iter().find(|stream| stream["codec_type"] == kind)?["codec_name"].as_str()?.to_string())
     };
     Codecs { picture: first("video").unwrap_or_default(), sound: first("audio").unwrap_or_default() }
+}
+
+/// Turns a fragment of an MP4 into MPEG-TS, keeping its place in time.
+pub fn repackage(start: &[u8], piece: &[u8]) -> Result<Vec<u8>> {
+    let mut program = command("ffmpeg");
+    program.args(["-hide_banner", "-loglevel", "error", "-f", "mp4", "-i", "pipe:0", "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy"]);
+    program.args(["-copyts", "-muxdelay", "0", "-muxpreload", "0", "-f", "mpegts", "pipe:1"]);
+    let mut child = program.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
+    let mut input = child.stdin.take().expect("piped");
+    let mut output = child.stdout.take().expect("piped");
+    let mut result = Vec::with_capacity(piece.len() + piece.len() / 16);
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            // If ffmpeg gives up, its status tells.
+            let _ = input.write_all(start).and_then(|()| input.write_all(piece));
+        });
+        output.read_to_end(&mut result)
+    })?;
+    if child.wait()?.success() && !result.is_empty() {
+        Ok(result)
+    } else {
+        fail("a piece could not be repackaged")
+    }
 }
 
 pub struct Conversion {
@@ -116,6 +143,9 @@ impl Conversion {
         for url in inputs {
             program.args(["-protocol_whitelist", PROTOCOLS, "-user_agent", user_agent(headers), "-headers", &header_lines(headers)]);
             program.args(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_on_network_error", "1", "-reconnect_delay_max", "10"]);
+            if url.ends_with(".m3u8") {
+                program.args(["-http_persistent", "0"]); // ffmpeg often trips over the connections it keeps
+            }
             program.args(["-i", url]);
         }
         program.args(["-map", "0:v:0", "-map", &format!("{}:a:0?", inputs.len() - 1)]);
@@ -123,7 +153,14 @@ impl Conversion {
             program.args(["-c:v", "copy"]);
         } else {
             let encoder: &[&str] = if cfg!(target_os = "macos") { &["h264_videotoolbox"] } else { &["libx264", "-preset", "veryfast"] };
-            program.arg("-c:v").args(encoder).args(["-b:v", "8M", "-pix_fmt", "yuv420p", "-vf", &format!("scale=-2:'min({max_height},ih)'")]);
+            program.arg("-c:v").args(encoder).args([
+                "-b:v",
+                "8M",
+                "-pix_fmt",
+                "yuv420p",
+                "-vf",
+                &format!("scale=-2:'min({max_height},ih)'"),
+            ]);
         }
         if SOUNDS.contains(&codecs.sound.as_str()) {
             program.args(["-c:a", "copy"]);
@@ -167,10 +204,15 @@ impl Conversion {
         let mut at = request.first_byte();
         let range = if at > 0 { format!("bytes {at}-/*") } else { String::new() };
         request.close_after(); // Its length is not known
-        request.reply(if at > 0 { 206 } else { 200 }, &[
-            ("Content-Type", TS_MIME), ("Content-Range", &range),
-            ("contentFeatures.dlna.org", STREAMED), ("transferMode.dlna.org", "Streaming"),
-        ])?;
+        request.reply(
+            if at > 0 { 206 } else { 200 },
+            &[
+                ("Content-Type", TS_MIME),
+                ("Content-Range", &range),
+                ("contentFeatures.dlna.org", STREAMED),
+                ("transferMode.dlna.org", "Streaming"),
+            ],
+        )?;
         let mut buffer = vec![0; CHUNK];
         while request.wants_body() {
             let progress = self.progress.lock().unwrap();
@@ -218,8 +260,8 @@ mod tests {
 
     #[test]
     fn the_user_agent_has_its_own_option() {
-        let headers = vec![("User-Agent".to_string(), "A".to_string()), ("Referer".to_string(), "https://a.it/".to_string())];
-        assert_eq!((user_agent(&headers), header_lines(&headers).as_str()), ("A", "Referer: https://a.it/\r\n"));
+        let headers = vec![("User-Agent".to_string(), "A".to_string()), ("Referer".to_string(), "https://a.example/".to_string())];
+        assert_eq!((user_agent(&headers), header_lines(&headers).as_str()), ("A", "Referer: https://a.example/\r\n"));
         assert_eq!(user_agent(&vec![]), USER_AGENT);
     }
 }

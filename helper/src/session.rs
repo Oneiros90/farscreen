@@ -2,9 +2,9 @@
 
 use crate::conversion::{probe, Codecs, Conversion};
 use crate::device::{Device, Media};
-use crate::hls::{best_of, has_tracks, readdress, with_tracks};
+use crate::hls::{best_of, first_piece, has_tracks, is_disguised, is_fragmented, readdress, with_tracks};
 use crate::log;
-use crate::server::{Server, HLS_MIME, SEEKABLE, STREAMED, TS_MIME};
+use crate::server::{Packaging, Server, HLS_MIME, SEEKABLE, STREAMED, TS_MIME};
 use crate::site::{headers_of, is_hls, pick, resolve};
 use crate::util::{fail, is_installed, to_clock, Flag, Result};
 use crate::web::{is_readable, read_playlist, Headers, USER_AGENT};
@@ -22,8 +22,14 @@ const MAX_RESUMES: u32 = 3;
 /// What devices commonly decode in a file.
 const FILE_PICTURES: [&str; 6] = ["h264", "hevc", "mpeg2video", "mpeg4", "vp8", "vp9"];
 const FILE_TYPES: [(&str, &str); 8] = [
-    ("mp4", "video/mp4"), ("m4v", "video/mp4"), ("mov", "video/quicktime"), ("mkv", "video/x-mkv"),
-    ("webm", "video/webm"), ("avi", "video/avi"), ("ts", TS_MIME), ("mpg", TS_MIME),
+    ("mp4", "video/mp4"),
+    ("m4v", "video/mp4"),
+    ("mov", "video/quicktime"),
+    ("mkv", "video/x-mkv"),
+    ("webm", "video/webm"),
+    ("avi", "video/avi"),
+    ("ts", TS_MIME),
+    ("mpg", TS_MIME),
 ];
 
 /// What the extension asks to play.
@@ -47,8 +53,15 @@ impl Job {
         let text = |name: &str| video[name].as_str().unwrap_or("").to_string();
         let choice = |name: &str| Some(text(name)).filter(|id| !id.is_empty());
         Job {
-            url: text("url"), kind: text("kind"), title: text("title"), referer: text("referer"), user_agent: text("userAgent"),
-            duration: video["duration"].as_f64().unwrap_or(0.0) as u64, audio: choice("audio"), subtitles: choice("subtitles"), at: 0,
+            url: text("url"),
+            kind: text("kind"),
+            title: text("title"),
+            referer: text("referer"),
+            user_agent: text("userAgent"),
+            duration: video["duration"].as_f64().unwrap_or(0.0) as u64,
+            audio: choice("audio"),
+            subtitles: choice("subtitles"),
+            at: 0,
         }
     }
 
@@ -198,34 +211,56 @@ impl Session {
         let (original, base) = read_playlist(&url, &headers)?;
         let audio = self.job.audio.as_deref();
         let playlist = with_tracks(&original, audio, self.job.subtitles.as_deref());
-        let is_open = is_readable(&url, &vec![]);
-        let mut ways = Vec::new();
-        if has_tracks(&original) {
-            if is_open {
-                let text = readdress(&playlist, |address, _| base.join(address).map_or_else(|_| address.into(), String::from));
-                let about = about.clone();
-                ways.push(way("arranged", move |session| Ok(session.media(session.server()?.text(text), HLS_MIME, &about))));
-            }
-            let mut relayed = vec![("relayed", playlist.clone())];
-            if self.job.subtitles.is_some() {
-                relayed.push(("relayed without subtitles", with_tracks(&original, audio, None)));
-            }
-            for (name, playlist) in relayed {
-                let (base, headers, about) = (base.clone(), headers.clone(), about.clone());
-                ways.push(way(name, move |session| {
-                    Ok(session.media(session.server()?.relayed_text(&playlist, &base, &headers), HLS_MIME, &about))
-                }));
-            }
-        } else {
-            if is_open {
-                let (url, about) = (url.clone(), about.clone());
-                ways.push(way("direct", move |session| Ok(Media { local: false, ..session.media(url, HLS_MIME, &about) })));
-            }
-            let (headers, about) = (headers.clone(), about.clone());
-            ways.push(way("relayed", move |session| Ok(session.media(session.server()?.playlist(&url, &headers), HLS_MIME, &about))));
-        }
         let inputs = best_of(&playlist, &base, MAX_HEIGHT);
-        ways.push(way("converted", move |session| session.convert(inputs, &headers, None, about)));
+        // The pieces tell more than the playlist that lists the qualities.
+        let pieces = if inputs[0] == base.as_str() {
+            original.clone()
+        } else {
+            read_playlist(&inputs[0], &headers).map(|(text, _)| text).unwrap_or_default()
+        };
+        let address = base.join(first_piece(&pieces)).map(|url| url.path().to_string()).unwrap_or_default();
+        // A device would take pieces with a false name for something else.
+        let is_open = !is_disguised(&address) && is_readable(&url, &vec![]);
+        let mut ways = Vec::new();
+        if is_open {
+            let about = about.clone();
+            ways.push(if has_tracks(&original) {
+                let text = readdress(&playlist, |address, _| base.join(address).map_or_else(|_| address.into(), String::from));
+                way("arranged", move |session| Ok(session.media(session.server()?.text(text), HLS_MIME, &about)))
+            } else {
+                let url = url.clone();
+                way("direct", move |session| Ok(Media { local: false, ..session.media(url, HLS_MIME, &about) }))
+            });
+        }
+        let mut relayed = Vec::new();
+        // Some devices accept only some fragmented MP4s, while MPEG-TS suits them all.
+        if is_fragmented(&pieces) && is_installed("ffmpeg") {
+            relayed.push(("repackaged", playlist.clone(), Packaging::Ts));
+        }
+        relayed.push(("relayed", playlist, Packaging::Original));
+        if self.job.subtitles.is_some() {
+            relayed.push(("relayed without subtitles", with_tracks(&original, audio, None), Packaging::Original));
+        }
+        for (name, playlist, packaging) in relayed {
+            let (url, base, headers, about) = (url.clone(), base.clone(), headers.clone(), about.clone());
+            let lists_pieces = !has_tracks(&playlist) && !playlist.contains("#EXT-X-STREAM-INF:");
+            ways.push(way(name, move |session| {
+                let server = session.server()?;
+                // A list of pieces grows when the stream is live, so it is read again each time.
+                let address = if lists_pieces {
+                    server.playlist(&url, &headers, packaging)
+                } else {
+                    server.relayed_text(&playlist, &base, &headers, packaging)
+                };
+                Ok(session.media(address, HLS_MIME, &about))
+            }));
+        }
+        ways.push(way("converted", move |session| {
+            // Through the server, where the pieces have their true names: ffmpeg refuses the others.
+            let server = session.server()?;
+            let inputs = inputs.iter().map(|url| server.playlist(url, &headers, Packaging::Original)).collect();
+            session.convert(inputs, &vec![], None, about)
+        }));
         Ok(ways)
     }
 
@@ -236,7 +271,9 @@ impl Session {
             let path = Url::parse(&url).map(|url| url.path().to_ascii_lowercase()).unwrap_or_default();
             let (extension, mime) = FILE_TYPES.into_iter().find(|(end, _)| path.ends_with(&format!(".{end}"))).unwrap_or(FILE_TYPES[0]);
             let (url, headers, about) = (url.clone(), headers.clone(), about.clone());
-            ways.push(way("relayed", move |session| Ok(session.media(session.server()?.file(&url, &headers, mime, extension), mime, &about))));
+            ways.push(way("relayed", move |session| {
+                Ok(session.media(session.server()?.file(&url, &headers, mime, extension), mime, &about))
+            }));
         }
         ways.push(way("converted", move |session| session.convert(vec![url], &headers, Some(codecs), about)));
         ways
@@ -259,7 +296,11 @@ impl Session {
         if let Some(whole) = whole {
             let (url, headers, hls) = (address(whole), headers_of(whole), is_hls(whole));
             ways.push(Way::More(Box::new(move |session| {
-                if hls { session.hls_ways(url, headers, about) } else { Ok(session.file_ways(url, headers, about)) }
+                if hls {
+                    session.hls_ways(url, headers, about)
+                } else {
+                    Ok(session.file_ways(url, headers, about))
+                }
             })));
         }
         Ok(ways)
@@ -326,7 +367,11 @@ impl Session {
 
     /// Where the video is, or 0 when it is over.
     pub fn position(&self) -> u64 {
-        if self.cancelled.is_up() { 0 } else { self.device.position().map_or(0, |(position, _)| position) }
+        if self.cancelled.is_up() {
+            0
+        } else {
+            self.device.position().map_or(0, |(position, _)| position)
+        }
     }
 
     pub fn stop(&self) {
@@ -417,11 +462,13 @@ mod tests {
 
     #[test]
     fn reads_what_the_extension_asks() {
-        let job = Job::from_message(&json!({ "url": "https://a.it/v", "kind": "hls", "referer": "https://b.it/", "duration": 61.5, "audio": "ita|Ita", "subtitles": "" }));
+        let job = Job::from_message(
+            &json!({ "url": "https://a.example/v", "kind": "hls", "referer": "https://b.example/", "duration": 61.5, "audio": "ita|Ita", "subtitles": "" }),
+        );
         assert_eq!((job.duration, job.audio.as_deref(), job.subtitles.as_deref()), (61, Some("ita|Ita"), None));
         let headers = job.headers();
-        assert!(headers.contains(&("Referer".into(), "https://b.it/".into())));
-        assert!(headers.contains(&("Origin".into(), "https://b.it".into())));
+        assert!(headers.contains(&("Referer".into(), "https://b.example/".into())));
+        assert!(headers.contains(&("Origin".into(), "https://b.example".into())));
         assert_eq!(Job::from_message(&json!({})).headers().len(), 1);
     }
 }

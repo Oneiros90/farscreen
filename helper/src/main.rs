@@ -38,7 +38,7 @@ fn main() {
         ["install"] => install::install(),
         ["uninstall"] => install::uninstall(),
         ["find"] => {
-            device::find(|device| println!("{}  ({}, {})", device.name, device.model, device.host));
+            device::find(vec![], |device| println!("{}  ({}, {})", device.name, device.model, device.host));
             Ok(())
         }
         ["play", device, url] => play(device, url, "page"),
@@ -64,7 +64,7 @@ fn main() {
 fn play(name: &str, url: &str, kind: &str) -> Result<()> {
     let found = Arc::new(Mutex::new(None));
     let (wanted, result) = (name.to_lowercase(), found.clone());
-    device::find(move |device| {
+    device::find(vec![], move |device| {
         if device.name.to_lowercase().contains(&wanted) {
             result.lock().unwrap().get_or_insert(device);
         }

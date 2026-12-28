@@ -53,7 +53,8 @@ fn manifests() -> Result<Vec<Manifest>> {
     }
     let is_mac = cfg!(target_os = "macos");
     let home = home("HOME")?;
-    let firefox = home.join(if is_mac { "Library/Application Support/Mozilla/NativeMessagingHosts" } else { ".mozilla/native-messaging-hosts" });
+    let firefox =
+        home.join(if is_mac { "Library/Application Support/Mozilla/NativeMessagingHosts" } else { ".mozilla/native-messaging-hosts" });
     let mut manifests = vec![Manifest { path: firefox, keys: vec![], allowed: for_firefox }];
     for (mac, linux, _) in CHROMES {
         let browser = if is_mac { home.join("Library/Application Support").join(mac) } else { home.join(".config").join(linux) };
@@ -132,7 +133,11 @@ pub fn uninstall() -> Result<()> {
 fn registry(arguments: &[&str]) -> Result<()> {
     use std::process::Stdio;
     let status = crate::util::command("reg").args(arguments).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
-    if status.success() { Ok(()) } else { crate::util::fail("the registry could not be changed") }
+    if status.success() {
+        Ok(())
+    } else {
+        crate::util::fail("the registry could not be changed")
+    }
 }
 
 #[cfg(test)]

@@ -69,7 +69,10 @@ impl Host {
         match message["type"].as_str() {
             Some("find") => {
                 let host = self.clone();
-                find(move |device| {
+                // The devices that the extension remembers may be on without announcing themselves.
+                let known = message["known"].as_array().into_iter().flatten();
+                let known = known.filter_map(|location| Some(location.as_str()?.to_string())).collect();
+                find(known, move |device| {
                     send(json!({ "type": "device", "device": {
                         "id": device.id, "name": device.name, "model": device.model, "location": device.location,
                     } }));
@@ -122,7 +125,7 @@ mod tests {
 
     #[test]
     fn messages_survive_the_trip() {
-        let message = json!({ "id": 1, "text": "perché ▶" });
+        let message = json!({ "id": 1, "text": "déjà vu ▶" });
         let mut data = Vec::new();
         write_message(&mut data, &message).unwrap();
         assert_eq!(read_message(&mut data.as_slice()).unwrap(), message);

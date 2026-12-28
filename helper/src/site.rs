@@ -56,7 +56,10 @@ fn best<'a>(formats: impl Iterator<Item = &'a Value>, compare: impl Fn(&Value, &
 
 /// A format with sound, and a separate picture and sound when they are better.
 pub fn pick(info: &Value, max_height: u64) -> (Option<&Value>, Option<(&Value, &Value)>) {
-    let formats: Vec<&Value> = info["formats"].as_array().into_iter().flatten()
+    let formats: Vec<&Value> = info["formats"]
+        .as_array()
+        .into_iter()
+        .flatten()
         .filter(|f| matches!(f["protocol"].as_str(), Some("http" | "https" | "m3u8" | "m3u8_native")) && f["has_drm"] != true)
         .filter(|f| f["height"].as_u64().unwrap_or(0) <= max_height)
         .collect();
@@ -88,16 +91,17 @@ mod tests {
 
     #[test]
     fn picks_what_devices_play() {
-        let f = |id: &str, height: Option<u64>, picture: &str, sound: &str, abr: u64, channels: u64| {
-            json!({ "format_id": id, "height": height, "vcodec": picture, "acodec": sound, "protocol": "https", "abr": abr, "audio_channels": channels })
-        };
+        let f = |id: &str, height: Option<u64>, picture: &str, sound: &str, abr: u64, channels: u64| json!({ "format_id": id, "height": height, "vcodec": picture, "acodec": sound, "protocol": "https", "abr": abr, "audio_channels": channels });
         let both = f("both", Some(360), "avc1", "mp4a", 0, 2);
         let info = json!({ "formats": [both, f("4k", Some(2160), "avc1", "none", 0, 0), f("av1", Some(1080), "av01", "none", 0, 0),
             f("hd", Some(1080), "avc1", "none", 0, 0), f("opus", None, "none", "opus", 160, 2),
             f("5.1", None, "none", "mp4a", 380, 6), f("aac", None, "none", "mp4a", 128, 2)] });
         let (whole, pair) = pick(&info, 1080);
         let (picture, sound) = pair.unwrap();
-        assert_eq!((&whole.unwrap()["format_id"], &picture["format_id"], &sound["format_id"]), (&json!("both"), &json!("hd"), &json!("aac")));
+        assert_eq!(
+            (&whole.unwrap()["format_id"], &picture["format_id"], &sound["format_id"]),
+            (&json!("both"), &json!("hd"), &json!("aac"))
+        );
         assert!(pick(&json!({ "formats": [both] }), 1080).1.is_none());
         assert!(pick(&json!({}), 1080).0.is_none());
     }

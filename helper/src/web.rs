@@ -9,6 +9,7 @@ use url::Url;
 
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0";
 const MAX_PLAYLIST: u64 = 8 * 1024 * 1024;
+const MAX_PIECE: u64 = 256 * 1024 * 1024;
 
 pub type Headers = Vec<(String, String)>;
 
@@ -40,6 +41,25 @@ pub fn fetch(url: &str, headers: &Headers, range: Option<&str>) -> Result<Respon
 
 pub fn is_readable(url: &str, headers: &Headers) -> bool {
     fetch(url, headers, None).is_ok_and(|response| response.status() < 300)
+}
+
+/// A whole piece of a stream. A site that drops the connection gets two more chances.
+pub fn read_piece(url: &str, headers: &Headers, range: Option<&str>) -> Result<Vec<u8>> {
+    let read = || -> Result<Vec<u8>> {
+        let response = fetch(url, headers, range)?;
+        if response.status() >= 300 {
+            return fail(format!("the site answered {}", response.status()));
+        }
+        let length: Option<usize> = response.header("Content-Length").and_then(|length| length.parse().ok());
+        let mut data = Vec::new();
+        response.into_reader().take(MAX_PIECE).read_to_end(&mut data)?;
+        if length.is_some_and(|length| length != data.len()) {
+            fail("an unfinished piece")
+        } else {
+            Ok(data)
+        }
+    };
+    read().or_else(|_| read()).or_else(|_| read())
 }
 
 /// The text of an HLS playlist, and the address its own addresses are relative to.

@@ -1,13 +1,13 @@
 //! Serves the video of one session to one device, at addresses nobody can guess.
 
-use crate::conversion::Conversion;
-use crate::hls::readdress;
+use crate::conversion::{repackage, Conversion};
+use crate::hls::{is_disguised, is_fragmented, readdress, repackaged, Part, Target};
 use crate::log;
 use crate::util::{fail, Result};
-use crate::web::{fetch, read_playlist, Headers};
+use crate::web::{fetch, read_piece, read_playlist, Headers};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -18,6 +18,7 @@ pub const SEEKABLE: &str = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000
 pub const STREAMED: &str = "DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000";
 pub const HLS_MIME: &str = "application/x-mpegURL";
 pub const TS_MIME: &str = "video/mpeg";
+const PIECE_MIME: &str = "video/mp2t";
 const CHUNK: usize = 256 * 1024;
 const MAX_HEAD: u64 = 64 * 1024;
 /// A paused device keeps its connection.
@@ -27,13 +28,22 @@ const PAUSE: Duration = Duration::from_secs(3600);
 enum Route {
     /// A video file, passed on with the headers that DLNA players insist on.
     File(String, Arc<Headers>, &'static str),
-    /// A piece of a stream.
-    Piece(String, Arc<Headers>),
+    /// A piece of a stream, with its type when the site gives a false one.
+    Piece(String, Arc<Headers>, Option<&'static str>),
+    /// A fragment of an MP4 and its start, to repackage as MPEG-TS.
+    Fragment(Part, Part, Arc<Headers>),
     /// An HLS playlist of the site, whose every address leads back here.
-    Playlist(String, Arc<Headers>),
+    Playlist(String, Arc<Headers>, Packaging),
     /// A playlist made here.
     Text(String),
     Conversion(Arc<Conversion>),
+}
+
+/// What to do with the pieces of a stream that are fragments of an MP4.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Packaging {
+    Original,
+    Ts,
 }
 
 pub struct Server(Arc<Inner>);
@@ -45,6 +55,8 @@ struct Inner {
     routes: Mutex<HashMap<String, Route>>,
     /// The token given to each address, so that a playlist read again does not make new ones.
     tokens: Mutex<HashMap<String, String>>,
+    /// The starts of the MP4s being repackaged, which every piece needs again.
+    starts: Mutex<HashMap<Part, Arc<Vec<u8>>>>,
     closed: AtomicBool,
 }
 
@@ -69,6 +81,7 @@ impl Server {
             client,
             routes: Mutex::default(),
             tokens: Mutex::default(),
+            starts: Mutex::default(),
             closed: AtomicBool::new(false),
         });
         let server = inner.clone();
@@ -92,8 +105,8 @@ impl Server {
         self.0.add(url, &format!("video.{extension}"), Route::File(url.into(), Arc::new(headers.clone()), mime))
     }
 
-    pub fn playlist(&self, url: &str, headers: &Headers) -> String {
-        self.0.add(url, "video.m3u8", Route::Playlist(url.into(), Arc::new(headers.clone())))
+    pub fn playlist(&self, url: &str, headers: &Headers, packaging: Packaging) -> String {
+        self.0.playlist(url, &Arc::new(headers.clone()), packaging)
     }
 
     pub fn text(&self, text: String) -> String {
@@ -101,8 +114,8 @@ impl Server {
     }
 
     /// A playlist rearranged here, whose every address leads back here.
-    pub fn relayed_text(&self, playlist: &str, base: &Url, headers: &Headers) -> String {
-        self.text(self.0.rewrite(playlist, base, &Arc::new(headers.clone())))
+    pub fn relayed_text(&self, playlist: &str, base: &Url, headers: &Headers, packaging: Packaging) -> String {
+        self.text(self.0.rewrite(playlist, base, &Arc::new(headers.clone()), packaging))
     }
 
     pub fn conversion(&self, conversion: Arc<Conversion>) -> String {
@@ -114,7 +127,8 @@ impl Drop for Server {
     fn drop(&mut self) {
         self.0.closed.store(true, Ordering::Relaxed);
         self.0.routes.lock().unwrap().clear();
-        let _ = TcpStream::connect_timeout(&self.0.address, Duration::from_secs(1)); // Wakes the listener
+        let _ = TcpStream::connect_timeout(&self.0.address, Duration::from_secs(1));
+        // Wakes the listener
     }
 }
 
@@ -135,23 +149,57 @@ impl Inner {
         format!("{}/{token}/{name}", self.base)
     }
 
-    fn rewrite(&self, playlist: &str, base: &Url, headers: &Arc<Headers>) -> String {
-        readdress(playlist, |address, nested| {
-            let Some(url) = base.join(address).ok().filter(|url| matches!(url.scheme(), "http" | "https")) else {
+    fn playlist(&self, url: &str, headers: &Arc<Headers>, packaging: Packaging) -> String {
+        let key = if packaging == Packaging::Ts { format!("ts {url}") } else { url.to_string() };
+        self.add(&key, "video.m3u8", Route::Playlist(url.into(), headers.clone(), packaging))
+    }
+
+    fn rewrite(&self, playlist: &str, base: &Url, headers: &Arc<Headers>, packaging: Packaging) -> String {
+        let full = |address: &str| base.join(address).ok().filter(|url| matches!(url.scheme(), "http" | "https"));
+        if packaging == Packaging::Ts {
+            let made = repackaged(playlist, |start, piece| {
+                let full =
+                    |part: &Part| Part { address: full(&part.address).map_or_else(String::new, String::from), range: part.range.clone() };
+                let (start, piece) = (full(start), full(piece));
+                self.add(&format!("{start:?} {piece:?}"), "piece.ts", Route::Fragment(start, piece, headers.clone()))
+            });
+            if let Some(made) = made {
+                return made;
+            }
+        }
+        let is_fragmented = is_fragmented(playlist);
+        readdress(playlist, |address, target| {
+            let Some(url) = full(address) else {
                 return address.to_string(); // Keys written in the playlist stay as they are
             };
-            if nested || url.path().to_ascii_lowercase().ends_with(".m3u8") {
-                return self.add(url.as_str(), "video.m3u8", Route::Playlist(url.to_string(), headers.clone()));
+            if target == Target::Playlist || url.path().to_ascii_lowercase().ends_with(".m3u8") {
+                return self.playlist(url.as_str(), headers, packaging);
             }
-            let name: String = url.path().rsplit('/').next().unwrap_or("").chars()
-                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')).collect();
+            let true_name = match target {
+                Target::Start => Some(("start.mp4", "video/mp4")),
+                Target::Piece if is_fragmented => Some(("piece.m4s", "video/mp4")),
+                Target::Piece => Some(("piece.ts", PIECE_MIME)),
+                _ => None,
+            };
+            if let Some((name, mime)) = true_name.filter(|_| is_disguised(url.path())) {
+                return self.add(url.as_str(), name, Route::Piece(url.to_string(), headers.clone(), Some(mime)));
+            }
+            let name: String = url
+                .path()
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+                .collect();
             let name = if name.is_empty() { "piece" } else { &name[name.len().saturating_sub(40)..] };
-            self.add(url.as_str(), name, Route::Piece(url.to_string(), headers.clone()))
+            self.add(url.as_str(), name, Route::Piece(url.to_string(), headers.clone(), None))
         })
     }
 
     fn serve(&self, stream: TcpStream) -> Result<()> {
-        let is_client = stream.peer_addr()?.ip() == self.client;
+        // The converter on this computer reads from here too.
+        let is_client = [IpAddr::V4(self.client), self.address.ip()].contains(&stream.peer_addr()?.ip());
         stream.set_read_timeout(Some(PAUSE))?;
         stream.set_write_timeout(Some(PAUSE))?;
         stream.set_nodelay(true)?;
@@ -162,15 +210,16 @@ impl Inner {
             match route {
                 None => request.reply(404, &[("Content-Length", "0")])?,
                 Some(Route::Text(text)) => request.send_playlist(&text)?,
-                Some(Route::Playlist(url, headers)) => match read_playlist(&url, &headers) {
-                    Ok((text, base)) => request.send_playlist(&self.rewrite(&text, &base, &headers))?,
+                Some(Route::Playlist(url, headers, packaging)) => match read_playlist(&url, &headers) {
+                    Ok((text, base)) => request.send_playlist(&self.rewrite(&text, &base, &headers, packaging))?,
                     Err(error) => {
                         log!("reading a playlist: {error}");
                         request.reply(502, &[("Content-Length", "0")])?;
                     }
                 },
-                Some(Route::Piece(url, headers)) => self.relay(&mut request, &url, &headers, None)?,
-                Some(Route::File(url, headers, mime)) => self.relay(&mut request, &url, &headers, Some(mime))?,
+                Some(Route::Piece(url, headers, mime)) => self.relay(&mut request, &url, &headers, mime, false)?,
+                Some(Route::Fragment(start, piece, headers)) => self.send_fragment(&mut request, &start, &piece, &headers)?,
+                Some(Route::File(url, headers, mime)) => self.relay(&mut request, &url, &headers, Some(mime), true)?,
                 Some(Route::Conversion(conversion)) => conversion.serve(&mut request)?,
             }
             if !request.keep_alive || self.is_closed() {
@@ -180,8 +229,31 @@ impl Inner {
         Ok(())
     }
 
+    fn send_fragment(&self, request: &mut Request, start: &Part, piece: &Part, headers: &Headers) -> Result<()> {
+        if !request.wants_body() {
+            request.close_after(); // Its length is not known yet
+            return request.reply(200, &[("Content-Type", PIECE_MIME)]);
+        }
+        let known = self.starts.lock().unwrap().get(start).cloned();
+        let read = |part: &Part| read_piece(&part.address, headers, part.range.as_deref());
+        let made = known.map_or_else(|| read(start).map(Arc::new), Ok).and_then(|data| {
+            self.starts.lock().unwrap().insert(start.clone(), data.clone());
+            repackage(&data, &read(piece)?)
+        });
+        match made {
+            Ok(data) => {
+                request.reply(200, &[("Content-Type", PIECE_MIME), ("Content-Length", &data.len().to_string())])?;
+                request.send(&data)
+            }
+            Err(error) => {
+                log!("repackaging: {error}");
+                request.reply(502, &[("Content-Length", "0")])
+            }
+        }
+    }
+
     /// Passes a web file on, and picks up where it left off if the site drops the connection.
-    fn relay(&self, request: &mut Request, url: &str, headers: &Headers, mime: Option<&str>) -> Result<()> {
+    fn relay(&self, request: &mut Request, url: &str, headers: &Headers, mime: Option<&str>, is_file: bool) -> Result<()> {
         let mut answer = match fetch(url, headers, request.range.as_deref()) {
             Ok(answer) => answer,
             Err(error) => {
@@ -196,8 +268,13 @@ impl Inner {
         let (length, range, kind) = (get("Content-Length"), get("Content-Range"), get("Content-Type"));
         let mut left: Option<u64> = length.parse().ok();
         let mut first: u64 = range.strip_prefix("bytes ").and_then(|r| r.split('-').next()?.parse().ok()).unwrap_or(0);
-        let mut reply = vec![("Content-Type", mime.unwrap_or(&kind)), ("Content-Length", &length), ("Content-Range", &range), ("Accept-Ranges", "bytes")];
-        if mime.is_some() {
+        let mut reply = vec![
+            ("Content-Type", mime.unwrap_or(&kind)),
+            ("Content-Length", &length),
+            ("Content-Range", &range),
+            ("Accept-Ranges", "bytes"),
+        ];
+        if is_file {
             reply.extend([("contentFeatures.dlna.org", SEEKABLE), ("transferMode.dlna.org", "Streaming")]);
         }
         request.keep_alive &= left.is_some();
@@ -306,7 +383,11 @@ impl Request {
 
     fn send_playlist(&mut self, text: &str) -> Result<()> {
         self.reply(200, &[("Content-Type", HLS_MIME), ("Content-Length", &text.len().to_string()), ("Cache-Control", "no-cache")])?;
-        if self.wants_body() { self.send(text.as_bytes()) } else { Ok(()) }
+        if self.wants_body() {
+            self.send(text.as_bytes())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -328,7 +409,7 @@ mod tests {
                     reader.read_line(&mut head).unwrap();
                 }
                 let mut request = Request { stream, path: String::new(), is_head: false, range: None, keep_alive: false };
-                if !head.contains("Referer: https://a.it/\r\n") {
+                if !head.contains("Referer: https://a.example/\r\n") {
                     request.reply(403, &[("Content-Length", "0")]).unwrap();
                     continue;
                 }
@@ -350,7 +431,7 @@ mod tests {
         let data: Arc<Vec<u8>> = Arc::new((0..1_000_000u32).map(|n| (n % 251) as u8).collect());
         let url = site(data.clone());
         let server = Server::new(Ipv4Addr::LOCALHOST).unwrap();
-        let address = server.file(&url, &vec![("Referer".into(), "https://a.it/".into())], "video/mp4", "mp4");
+        let address = server.file(&url, &vec![("Referer".into(), "https://a.example/".into())], "video/mp4", "mp4");
         let answer = web::fetch(&address, &vec![], None).unwrap();
         assert_eq!(answer.header("contentFeatures.dlna.org"), Some(SEEKABLE));
         assert_eq!(answer.header("Content-Type"), Some("video/mp4"));
@@ -375,13 +456,27 @@ mod tests {
     #[test]
     fn a_playlist_read_again_keeps_its_addresses() {
         let server = Server::new(Ipv4Addr::LOCALHOST).unwrap();
-        let base = Url::parse("https://a.it/v/m").unwrap();
+        let base = Url::parse("https://a.example/v/m").unwrap();
         let text = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"data:text/plain,1\"\n#EXTINF:4,\n1.ts?k=1\n#EXTINF:4,\nlist.m3u8\n";
-        let first = server.0.rewrite(text, &base, &Arc::default());
-        assert_eq!(first, server.0.rewrite(text, &base, &Arc::default()));
+        let first = server.0.rewrite(text, &base, &Arc::default(), Packaging::Original);
+        assert_eq!(first, server.0.rewrite(text, &base, &Arc::default(), Packaging::Original));
         let lines: Vec<_> = first.lines().collect();
         assert!(lines[1].contains("data:text/plain,1"));
         assert!(lines[3].starts_with(&server.0.base) && lines[3].ends_with("/1.ts"));
         assert!(lines[5].ends_with("/video.m3u8"));
+    }
+
+    #[test]
+    fn disguised_pieces_get_their_name_back() {
+        let server = Server::new(Ipv4Addr::LOCALHOST).unwrap();
+        let base = Url::parse("https://a.example/v/m").unwrap();
+        let ends = |text: &str, packaging| -> Vec<String> {
+            let made = server.0.rewrite(text, &base, &Arc::default(), packaging);
+            made.lines().filter(|line| line.contains("http")).map(|line| line.rsplit('/').next().unwrap().to_string()).collect()
+        };
+        let fragments = "#EXTM3U\n#EXT-X-MAP:URI=\"i.gif\"\n#EXTINF:4,\n1.webp\n#EXTINF:4,\n2.mp4\n";
+        assert_eq!(ends(fragments, Packaging::Original), ["start.mp4\"", "piece.m4s", "2.mp4"]);
+        assert_eq!(ends(fragments, Packaging::Ts), ["piece.ts", "piece.ts"]);
+        assert_eq!(ends("#EXTM3U\n#EXTINF:4,\n1.png\n", Packaging::Ts), ["piece.ts"]);
     }
 }

@@ -87,18 +87,34 @@ pub fn with_tracks(playlist: &str, audio: Option<&str>, subtitles: Option<&str>)
     result
 }
 
-/// The playlist with every address changed by `change(address, is it a playlist)`.
-pub fn readdress(playlist: &str, mut change: impl FnMut(&str, bool) -> String) -> String {
+/// What an address in a playlist leads to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Target {
+    Playlist,
+    Piece,
+    /// What comes before the first piece of a fragmented MP4.
+    Start,
+    /// Such as a key.
+    Other,
+}
+
+/// Changes every address in a playlist.
+pub fn readdress(playlist: &str, mut change: impl FnMut(&str, Target) -> String) -> String {
     let mut result = String::new();
-    let mut nested = false;
+    let mut next = Target::Piece;
     for line in playlist.lines().map(str::trim) {
         if line.starts_with('#') {
-            let of_playlist = line.starts_with("#EXT-X-MEDIA:") || line.starts_with("#EXT-X-I-FRAME-STREAM-INF:");
+            let target = match line.split(':').next() {
+                Some("#EXT-X-MEDIA" | "#EXT-X-I-FRAME-STREAM-INF") => Target::Playlist,
+                Some("#EXT-X-MAP") => Target::Start,
+                Some("#EXT-X-PART" | "#EXT-X-PRELOAD-HINT") => Target::Piece,
+                _ => Target::Other,
+            };
             let address = attribute(line, "URI");
             if address.is_empty() {
                 result.push_str(line);
             } else {
-                let changed = format!("\"{}\"", change(address, of_playlist));
+                let changed = format!("\"{}\"", change(address, target));
                 let mut list = attributes(line);
                 for (name, value) in &mut list {
                     if *name == "URI" {
@@ -107,14 +123,87 @@ pub fn readdress(playlist: &str, mut change: impl FnMut(&str, bool) -> String) -
                 }
                 result.push_str(&with_attributes(line, &list));
             }
-            nested |= line.starts_with("#EXT-X-STREAM-INF:");
+            if line.starts_with("#EXT-X-STREAM-INF:") {
+                next = Target::Playlist;
+            }
         } else if !line.is_empty() {
-            result.push_str(&change(line, nested));
-            nested = false;
+            result.push_str(&change(line, next));
+            next = Target::Piece;
         }
         result.push('\n');
     }
     result
+}
+
+/// Whether a site names its pieces as something else, such as images. Devices go by the name.
+pub fn is_disguised(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or("");
+    name.rsplit_once('.').is_some_and(|(_, end)| {
+        [
+            "jpg", "jpeg", "png", "gif", "webp", "avif", "bmp", "svg", "ico", "css", "js", "html", "htm", "txt", "json", "xml", "woff",
+            "woff2", "pdf",
+        ]
+        .contains(&end.to_ascii_lowercase().as_str())
+    })
+}
+
+/// Whether the pieces are fragments of an MP4 rather than MPEG-TS.
+pub fn is_fragmented(playlist: &str) -> bool {
+    playlist.lines().any(|line| line.trim().starts_with("#EXT-X-MAP:"))
+}
+
+/// The first piece of a playlist.
+pub fn first_piece(playlist: &str) -> &str {
+    playlist.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#')).unwrap_or("")
+}
+
+/// A part of a file: its address, and the range of bytes when it is not the whole file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Part {
+    pub address: String,
+    pub range: Option<String>,
+}
+
+impl Part {
+    /// The range is written as length@start. Without a start, it follows the part before.
+    fn new(address: &str, range: &str, follows: u64) -> (Part, u64) {
+        let (length, start) = range.split_once('@').unwrap_or((range, ""));
+        let start = start.parse().unwrap_or(follows);
+        let end = length.parse().map_or(0, |length: u64| start + length);
+        let range = (end > start).then(|| format!("bytes={start}-{}", end - 1));
+        (Part { address: address.to_string(), range }, end)
+    }
+}
+
+/// The same playlist with the pieces that `change` makes out of fragments and their start.
+/// None when they cannot be taken apart, because they are encrypted or have no start.
+pub fn repackaged(playlist: &str, mut change: impl FnMut(&Part, &Part) -> String) -> Option<String> {
+    let mut result = String::new();
+    let mut start = None;
+    let (mut range, mut end) = ("", 0);
+    for line in playlist.lines().map(str::trim) {
+        let (tag, value) = line.split_once(':').unwrap_or((line, ""));
+        match tag {
+            "#EXT-X-MAP" => start = Some(Part::new(attribute(line, "URI"), attribute(line, "BYTERANGE"), 0).0),
+            "#EXT-X-BYTERANGE" => range = value,
+            "#EXT-X-KEY" if attribute(line, "METHOD") != "NONE" => return None,
+            // These name parts of the pieces, for the players that want the last seconds of a live stream.
+            "#EXT-X-PART" | "#EXT-X-PART-INF" | "#EXT-X-PRELOAD-HINT" | "#EXT-X-SERVER-CONTROL" | "#EXT-X-KEY" => {}
+            _ if line.is_empty() => {}
+            _ => {
+                if line.starts_with('#') {
+                    result.push_str(line);
+                } else {
+                    let piece;
+                    (piece, end) = Part::new(line, range, end);
+                    range = "";
+                    result.push_str(&change(start.as_ref()?, &piece));
+                }
+                result.push('\n');
+            }
+        }
+    }
+    start.map(|_| result)
 }
 
 /// The playlists to convert: the best picture, and its sound when that is separate.
@@ -164,14 +253,14 @@ low?t=1
 "#;
 
     fn base() -> Url {
-        Url::parse("https://a.it/v/m").unwrap()
+        Url::parse("https://a.example/v/m").unwrap()
     }
 
     #[test]
     fn converts_the_best_picture_with_its_sound() {
-        assert_eq!(best_of(MASTER, &base(), 1080), ["https://a.it/v/hd?t=1", "https://a.it/v/ita?t=1"]);
-        assert_eq!(best_of(MASTER, &base(), 480), ["https://a.it/v/low?t=1", "https://a.it/v/ita?t=1"]);
-        assert_eq!(best_of("#EXTM3U\n#EXTINF:4,\n1.ts\n", &base(), 1080), ["https://a.it/v/m"]);
+        assert_eq!(best_of(MASTER, &base(), 1080), ["https://a.example/v/hd?t=1", "https://a.example/v/ita?t=1"]);
+        assert_eq!(best_of(MASTER, &base(), 480), ["https://a.example/v/low?t=1", "https://a.example/v/ita?t=1"]);
+        assert_eq!(best_of("#EXTM3U\n#EXTINF:4,\n1.ts\n", &base(), 1080), ["https://a.example/v/m"]);
     }
 
     #[test]
@@ -182,25 +271,55 @@ low?t=1
 
         let chosen = with_tracks(MASTER, Some("eng|Eng, dubbed"), Some("ita|Ita"));
         let lines: Vec<_> = chosen.lines().collect();
-        assert_eq!(lines[1], r#"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Eng, dubbed",LANGUAGE="eng",URI="eng?t=1",DEFAULT=YES,AUTOSELECT=YES"#);
+        assert_eq!(
+            lines[1],
+            r#"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Eng, dubbed",LANGUAGE="eng",URI="eng?t=1",DEFAULT=YES,AUTOSELECT=YES"#
+        );
         assert!(lines[2].ends_with("DEFAULT=NO,AUTOSELECT=NO"));
         assert_eq!(chosen.matches("TYPE=SUBTITLES").count(), 1);
         assert!(lines[3].contains(r#"URI="sub-ita""#));
         assert!(lines[4].ends_with(r#"AUDIO="a",SUBTITLES="s""#));
-        assert_eq!(best_of(&chosen, &base(), 1080)[1], "https://a.it/v/eng?t=1");
+        assert_eq!(best_of(&chosen, &base(), 1080)[1], "https://a.example/v/eng?t=1");
     }
 
     #[test]
     fn changes_every_address() {
         let text = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=\"audio?k=1\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhd/index?k=1\n\
-                    #EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0x1\n#EXTINF:4,a=b\nhttps://cdn.it/1.ts\n";
+                    #EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0x1\n#EXTINF:4,a=b\nhttps://cdn.example/1.ts\n";
         let mut seen = Vec::new();
         let changed = readdress(text, |address, nested| {
             seen.push((address.to_string(), nested));
             format!("<{address}>")
         });
-        let expected = [("audio?k=1", true), ("hd/index?k=1", true), ("key.bin", false), ("https://cdn.it/1.ts", false)];
-        assert_eq!(seen, expected.map(|(address, nested)| (address.to_string(), nested)));
-        assert!(changed.contains("#EXT-X-KEY:METHOD=AES-128,URI=\"<key.bin>\",IV=0x1\n#EXTINF:4,a=b\n<https://cdn.it/1.ts>\n"));
+        let expected = [
+            ("audio?k=1", Target::Playlist),
+            ("hd/index?k=1", Target::Playlist),
+            ("key.bin", Target::Other),
+            ("https://cdn.example/1.ts", Target::Piece),
+        ];
+        assert_eq!(seen, expected.map(|(address, target)| (address.to_string(), target)));
+        assert!(changed.contains("#EXT-X-KEY:METHOD=AES-128,URI=\"<key.bin>\",IV=0x1\n#EXTINF:4,a=b\n<https://cdn.example/1.ts>\n"));
+    }
+
+    #[test]
+    fn repackages_fragments() {
+        let playlist = "#EXTM3U\n#EXT-X-MAP:URI=\"i.mp4\",BYTERANGE=\"9@0\"\n#EXTINF:6,\n#EXT-X-BYTERANGE:10@9\na.mp4\n#EXTINF:6,\n#EXT-X-BYTERANGE:5\na.mp4\n#EXTINF:6,\nb.gif\n";
+        let name = |part: &Part| format!("{}[{}]", part.address, part.range.as_deref().unwrap_or(""));
+        assert_eq!(
+            repackaged(playlist, |start, piece| format!("{}+{}", name(start), name(piece))).unwrap(),
+            "#EXTM3U\n#EXTINF:6,\ni.mp4[bytes=0-8]+a.mp4[bytes=9-18]\n#EXTINF:6,\ni.mp4[bytes=0-8]+a.mp4[bytes=19-23]\n#EXTINF:6,\ni.mp4[bytes=0-8]+b.gif[]\n"
+        );
+        assert!(is_fragmented(playlist));
+        assert!(repackaged("#EXTM3U\n#EXTINF:6,\na.ts\n", |_, _| String::new()).is_none());
+        assert!(
+            repackaged(&playlist.replace("#EXT-X-MAP", "#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXT-X-MAP"), |_, _| String::new()).is_none()
+        );
+    }
+
+    #[test]
+    fn recognizes_disguised_pieces() {
+        assert!(is_disguised("/v/seg-1.WEBP") && is_disguised("a.png"));
+        assert!(!is_disguised("/v.png/seg-1.ts") && !is_disguised("/v/seg-1") && !is_disguised("a.m4s"));
+        assert_eq!(first_piece("#EXTM3U\n\n#EXTINF:6,\na.gif\nb.gif"), "a.gif");
     }
 }

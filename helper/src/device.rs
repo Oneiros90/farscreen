@@ -20,6 +20,10 @@ const SILENT_TIME: Duration = Duration::from_secs(18);
 const ASK_AGAIN: Duration = Duration::from_secs(9);
 /// How long a stuck device gets to answer again. Some need almost half a minute.
 const STOP_TIME: Duration = Duration::from_secs(45);
+/// What to look for: the devices that play, and any other, since some stop announcing that they play.
+const WANTED: [&str; 2] = ["urn:schemas-upnp-org:device:MediaRenderer:1", "upnp:rootdevice"];
+/// Where some TVs describe their player, even when they have stopped announcing it.
+const USUAL_PLACE: &str = ":9197/dmr";
 const SSDP: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
 
 /// What a device is asked to play.
@@ -168,7 +172,10 @@ impl Device {
              xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">\
              <dc:title>{}</dc:title><upnp:class>object.item.videoItem.movie</upnp:class>\
              <res protocolInfo=\"http-get:*:{}:{}\"{length}>{}</res></item></DIDL-Lite>",
-            escape(&media.title), media.mime, media.features, escape(&media.url)
+            escape(&media.title),
+            media.mime,
+            media.features,
+            escape(&media.url)
         );
         self.ask("SetAVTransportURI", &[("CurrentURI", &media.url), ("CurrentURIMetaData", &details)])?;
         let mut attempts = 0;
@@ -235,8 +242,13 @@ fn local_addresses() -> Vec<(Ipv4Addr, bool)> {
 }
 
 /// Asks every player on the network to answer (SSDP), and reports those that play video as they turn up.
-pub fn find(on_found: impl Fn(Device) + Send + Sync + 'static) {
+pub fn find(known: Vec<String>, on_found: impl Fn(Device) + Send + Sync + 'static) {
     let search = Arc::new(Search { on_found: Box::new(on_found), locations: Mutex::default(), ids: Mutex::default() });
+    for location in known {
+        let search = search.clone();
+        // Not waited for: one that is off would keep the others.
+        thread::spawn(move || search.inspect(&location));
+    }
     let listeners: Vec<_> = local_addresses()
         .into_iter()
         .filter(|(_, shared)| *shared)
@@ -276,11 +288,14 @@ impl Search {
                 sent += 1;
                 let [a, b, c, _] = address.octets();
                 for host in std::iter::once(SSDP).chain((1..255).map(|d| Ipv4Addr::new(a, b, c, d))) {
-                    let question = format!(
-                        "M-SEARCH * HTTP/1.1\r\nHOST: {host}:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\n\
-                         ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n"
-                    );
-                    let _ = socket.send_to(question.as_bytes(), (host, 1900)); // It fails when nobody is there
+                    for wanted in WANTED {
+                        let question = format!(
+                            "M-SEARCH * HTTP/1.1\r\nHOST: {host}:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\n\
+                             ST: {wanted}\r\n\r\n"
+                        );
+                        let _ = socket.send_to(question.as_bytes(), (host, 1900));
+                        // It fails when nobody is there
+                    }
                 }
             }
             // Windows reports here the addresses where nobody is.
@@ -289,11 +304,15 @@ impl Search {
             let Some(location) = location_of(&answer) else { continue };
             // A device may only announce itself.
             let host = Url::parse(&location).ok().and_then(|url| url.host_str()?.parse::<Ipv4Addr>().ok());
-            if host.is_none_or(|host| host != sender.ip()) || !self.locations.lock().unwrap().insert(location.clone()) {
+            if host.is_none_or(|host| host != sender.ip()) {
                 continue;
             }
-            let search = self.clone();
-            workers.push(thread::spawn(move || search.inspect(&location)));
+            for place in [location, format!("http://{}{USUAL_PLACE}", sender.ip())] {
+                if self.locations.lock().unwrap().insert(place.clone()) {
+                    let search = self.clone();
+                    workers.push(thread::spawn(move || search.inspect(&place)));
+                }
+            }
         }
         for worker in workers {
             let _ = worker.join();
@@ -309,6 +328,7 @@ impl Search {
                 }
             }
             Ok(_) => {}
+            Err(_) if location.ends_with(USUAL_PLACE) => {} // Most devices have nothing there
             Err(error) => log!("skipped {location}: {error}"),
         }
     }
