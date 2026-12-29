@@ -77,6 +77,7 @@ function onHistoryChange({ tabId, frameId }) {
 function forget(tabId) {
   clearTimeout(tabs.get(tabId)?.timer);
   tabs.delete(tabId);
+  interrupted.delete(tabId);
   Platform.forget(tabId);
 }
 
@@ -323,44 +324,28 @@ function sourcesOf(tabId) {
 
 const MAX_SUBTITLES = 5 * 1024 * 1024; // bytes
 
-// The content of a file, which only the helper can read.
-async function readFile(path) {
-  let text = "";
-  for (;;) {
-    const { answer } = await helper.call("read", { path, from: text.length });
-    text += answer;
-    if (!answer || text.length > MAX_SUBTITLES) return Uint8Array.from(text, (byte) => byte.charCodeAt(0));
-  }
-}
-
-async function readAddress(url) {
-  const answer = await fetch(url, { credentials: "omit" });
-  if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
-  return new Uint8Array(await answer.arrayBuffer());
-}
-
-// Takes the subtitles at a path or at a web address.
-async function readSubtitles(place) {
-  const isAddress = /^https?:\/\//i.test(place);
-  const data = await (isAddress ? readAddress(place) : readFile(place));
+function parseSubtitles(name, data) {
   const cues = data.length > MAX_SUBTITLES ? [] : Captions.parse(Captions.decode(data, browser.i18n.getUILanguage()));
   if (!cues.length) throw new Error("not subtitles");
-  let name = (isAddress ? new URL(place).pathname : place.replace(/["']$/, "")).split(/[/\\]/).pop() || place;
-  if (/^\w+:\/\//.test(place)) try { name = decodeURIComponent(name); } catch { /* Shown as it is */ }
   return { name, cues, delay: 0 };
 }
 
-async function addSubtitles(tabId, url, place) {
+// From a file that the popup has read: its name, and its bytes in a list.
+function addSubtitles(tabId, { url, file }) {
   const answer = (outcome) => popups.get(tabId)?.port.postMessage({ subtitles: { url, outcome } });
   let added;
   try {
-    added = await readSubtitles(place.trim());
+    added = parseSubtitles(file.name, Uint8Array.from(file.data));
   } catch (error) {
     console.error(error);
     answer("unreadable");
     return;
   }
   answer("added");
+  setAdded(tabId, url, added);
+}
+
+function setAdded(tabId, url, added) {
   const s = state(tabId);
   if (s.found.some((video) => video.url === url)) {
     s.added = added;
@@ -371,6 +356,128 @@ async function addSubtitles(tabId, url, place) {
   }
   show(tabId);
 }
+
+const interrupted = new Map(); // tabId -> what a popup was doing when it closed to have a file chosen
+
+// Only for Firefox, whose popup calls it as it closes. The task is what the next popup needs to go on from there.
+async function chooseSubtitles(tabId, task) {
+  const kept = structuredClone(task); // The popup takes its objects with it
+  let outcome = "cancelled";
+  try {
+    const file = await Platform.pickFile(tabId);
+    if (file) {
+      setAdded(tabId, kept.url, parseSubtitles(file.name, new Uint8Array(await file.arrayBuffer())));
+      outcome = "added";
+    }
+  } catch (error) {
+    console.error(error);
+    outcome = "unreadable";
+  }
+  interrupted.set(tabId, { ...kept, outcome });
+  if (popups.has(tabId)) goOn(tabId);
+  else {
+    const tab = await browser.tabs.get(tabId);
+    // If it cannot, it goes on at the next click on the icon.
+    if (tab.active) await Platform.openPopup(tab.windowId);
+  }
+}
+
+function goOn(tabId) {
+  const popup = popups.get(tabId);
+  const task = interrupted.get(tabId);
+  interrupted.delete(tabId);
+  if (task) Object.assign(popup, { device: task.device, isChosen: true });
+  show(tabId);
+  if (task) popup?.port.postMessage({ resumed: task });
+}
+
+// ---------- Downloading subtitles ----------
+
+const AT_ONCE = 6; // How many pieces are asked for together
+
+async function readAddress(url) {
+  const answer = await fetch(url, { credentials: "omit" });
+  if (!answer.ok) throw new Error(`the site answered ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
+
+async function readText(url, { tabId, frameId }) {
+  try {
+    const data = await readAddress(url);
+    if (data.length > MAX_SUBTITLES) throw new Error("too large");
+    return Captions.decode(data);
+  } catch (error) {
+    // Some sites answer only their own pages.
+    const text = await tell(tabId, { type: "read", url }, { frameId });
+    if (typeof text !== "string") throw error;
+    return text;
+  }
+}
+
+// Where to read a track of a video, its name, and the addresses of its pieces. It fails when it cannot be downloaded.
+async function findTrack(tabId, url, id) {
+  const source = sourcesOf(tabId).find((x) => x.url === url);
+  const track = source?.subtitles?.find((x) => x.id === id);
+  if (!track?.url) throw new Error("no such track");
+  const page = { tabId: source.tabId ?? tabId };
+  page.frameId = tabs.get(page.tabId)?.streams.find((stream) => stream.url === url)?.frameId ?? 0;
+  const text = await readText(track.url, page);
+  const pieces = text.startsWith("WEBVTT") ? [track.url] : Captions.pieces(text, track.url);
+  if (!pieces) throw new Error("not a whole track in plain text");
+  return { page, pieces, name: track.name };
+}
+
+const isWebVtt = (text) => /^\ufeff?WEBVTT/.test(text);
+
+async function checkTrack(tabId, { url, subtitles }) {
+  let isDownloadable = false;
+  try {
+    const { page, pieces } = await findTrack(tabId, url, subtitles);
+    isDownloadable = isWebVtt(await readText(pieces[0], page));
+  } catch (error) {
+    console.info(error);
+  }
+  popups.get(tabId)?.port.postMessage({ checked: { url, subtitles, isDownloadable } });
+}
+
+async function readTrack(tabId, url, id) {
+  const { page, pieces, name } = await findTrack(tabId, url, id);
+  const texts = [];
+  let next = 0;
+  const work = async () => {
+    while (next < pieces.length) {
+      const at = next++;
+      texts[at] = await readText(pieces[at], page);
+      if (!isWebVtt(texts[at])) throw new Error("not WebVTT");
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  return { name, cues: Captions.join(texts) };
+}
+
+// The popup saves the file, since it needs no permission for that.
+async function downloadSubtitles(tabId, { url, subtitles, delay }) {
+  let file = null;
+  try {
+    const source = sourcesOf(tabId).find((x) => x.url === url);
+    if (subtitles === ADDED) {
+      const { name, cues } = source.added;
+      file = { name: name.replace(/\.(srt|vtt)$/i, ""), text: Captions.srt(Captions.delayed(cues, delay)) };
+    } else {
+      const title = source.title || (await browser.tabs.get(tabId)).title;
+      const { name, cues } = await readTrack(tabId, url, subtitles);
+      if (!cues.length) throw new Error("no subtitles");
+      file = { name: `${title} - ${name}`, text: Captions.srt(cues) };
+    }
+    // What the systems do not accept in a name, and a length they all do
+    file.name = `${file.name.replace(/[\\/:*?"<>|\p{Cc}\s]+/gu, " ").trim().slice(0, 120)}.srt`;
+  } catch (error) {
+    console.error(error);
+  }
+  popups.get(tabId)?.port.postMessage({ downloaded: { file } });
+}
+
+// ---------- Playing ----------
 
 async function play(tabId, { device: id, url, audio, subtitles, delay, prefer }) {
   const s = state(tabId);
@@ -484,9 +591,11 @@ function onConnect(port) {
     } else if (message.type === "play") play(tabId, message);
     else if (message.type === "command") command(message.device, message.change);
     else if (message.type === "stop") stop(message.device);
-    else if (message.type === "subtitles") addSubtitles(tabId, message.url, message.place);
+    else if (message.type === "subtitles") addSubtitles(tabId, message);
+    else if (message.type === "check") checkTrack(tabId, message);
+    else if (message.type === "download") downloadSubtitles(tabId, message);
   });
-  remembered.then(() => show(tabId));
+  remembered.then(() => goOn(tabId));
   search();
 }
 

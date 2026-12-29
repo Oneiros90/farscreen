@@ -24,6 +24,12 @@
       "run_at": "document_idle"
     }
   ],
+  "browser_action": {
+    "default_title": "__MSG_send__",
+    "default_icon": "icons/action.svg",
+    "default_popup": "choose.html",
+    "default_area": "menupanel"
+  },
   "page_action": {
     "default_title": "__MSG_send__",
     "default_icon": "icons/action.svg",

@@ -4,6 +4,7 @@
 const $ = (selector) => document.querySelector(selector);
 const message = (name) => browser.i18n.getMessage(name);
 let port;
+let tabId;
 let view; // What the background script says: see `show` there
 
 function clock(total) {
@@ -110,7 +111,7 @@ function startPlayer() {
   $("#forward").onclick = () => jump(JUMP);
   $("#toggle").onclick = () => command({ paused: !view.player.playback.paused });
   $("#stop").onclick = () => post("stop");
-  $("#source").onclick = openDialog;
+  $("#source").onclick = () => openDialog();
   slider.setAttribute("aria-labelledby", "source");
   slider.oninput = () => {
     isDragging = true;
@@ -127,12 +128,14 @@ function startPlayer() {
 // ---------- The choice of what to play ----------
 
 const ADDED = "added"; // The subtitles from elsewhere
-const ADD = "add"; // The choice that asks for them
+const ADD = "add"; // Not a choice: it asks for a file
+const MAX_SUBTITLES = 5 * 1024 * 1024; // bytes, as in the background script
 const CAN_ADD = ["hls", "file"]; // The others have to be converted, and lose them
 
 let chosen; // The address of the video
 let listed; // What the list and the menus are about
 let touched; // The tracks chosen by hand
+let selected; // The subtitles in the menu
 let justAdded;
 
 const sourceOf = (url) => view.sources.find((source) => source.url === url);
@@ -193,10 +196,57 @@ function renderTracks() {
 
 function renderSubtitles() {
   const { value } = $("#subtitles");
-  $("#adding").hidden = value !== ADD;
+  selected = value;
   $("#delay").parentElement.hidden = value !== ADDED;
-  $("#apply").disabled = value === ADD;
+  $("#unreadable").hidden = $("#undownloaded").hidden = true;
+  renderDownload();
 }
+
+// ---------- Downloading the subtitles ----------
+
+const downloadable = new Map(); // The video and the track -> whether it can be downloaded, null until it is known
+let isDownloading = false;
+
+const keyOf = (url, subtitles) => JSON.stringify([url, subtitles]);
+
+// The button is there only when it works.
+function renderDownload() {
+  const { value } = $("#subtitles");
+  const key = keyOf(chosen, value);
+  if (value && value !== ADDED && !downloadable.has(key)) {
+    downloadable.set(key, null);
+    post("check", { url: chosen, subtitles: value });
+  }
+  $("#download").hidden = value !== ADDED && !downloadable.get(key);
+  $("#download").disabled = isDownloading;
+  $("#download").classList.toggle("busy", isDownloading);
+}
+
+function onChecked({ url, subtitles, isDownloadable }) {
+  downloadable.set(keyOf(url, subtitles), isDownloadable);
+  if (!$("#dialog").hidden) renderDownload();
+}
+
+function download() {
+  isDownloading = true;
+  $("#undownloaded").hidden = true;
+  renderDownload();
+  post("download", { url: chosen, subtitles: $("#subtitles").value, delay: $("#delay").valueAsNumber || 0 });
+}
+
+function onDownloaded({ file }) {
+  isDownloading = false;
+  renderDownload();
+  $("#undownloaded").hidden = !!file;
+  if (!file) return;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([file.text], { type: "application/x-subrip" }));
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+// ---------- The rest of the choice ----------
 
 // The menus are filled only when what they are about changes, so that nothing closes them or undoes a choice.
 function renderDialog() {
@@ -221,11 +271,11 @@ function renderDialog() {
   }
 }
 
-function openDialog() {
+function openDialog(url = currentSource()?.url, known = {}) {
   port.postMessage({ type: "look", device: view.device }); // It must not change now
-  chosen = currentSource()?.url;
+  chosen = url;
   listed = null;
-  touched = {};
+  touched = known;
   justAdded = false;
   $("main").hidden = true;
   $("#dialog").hidden = false;
@@ -240,29 +290,64 @@ function closeDialog() {
   $("#source").focus();
 }
 
-// How it went with those asked for. The list with them comes right after.
+// How it went with the file. The list with its subtitles comes right after.
 function onSubtitles({ url, outcome }) {
-  $("#adding button").disabled = false;
   $("#unreadable").hidden = outcome === "added";
   if (outcome !== "added" || url !== chosen) return;
-  $("#place").value = "";
   justAdded = true;
   listed = null; // Even if the name is the same
 }
 
-function startDialog() {
-  for (const kind of ["audio", "subtitles"]) {
-    $("#" + kind).onchange = ({ target }) => {
-      if (![ADD, ADDED].includes(target.value)) touched[kind] = target.value;
-      else delete touched[kind];
-      renderSubtitles();
-    };
+// The popup before this one closed to have a file chosen.
+function onResumed({ url, touched: known, selected: before, outcome }) {
+  openDialog(url, known);
+  if (url !== chosen) return; // The page has changed
+  if (outcome === "added") {
+    justAdded = true;
+    renderDialog();
+  } else {
+    $("#subtitles").value = before;
+    renderSubtitles();
   }
-  $("#adding form").onsubmit = (event) => {
-    event.preventDefault();
-    $("#unreadable").hidden = true;
-    $("#adding button").disabled = true;
-    post("subtitles", { url: chosen, place: $("#place").value });
+  $("#unreadable").hidden = outcome !== "unreadable";
+}
+
+// Chrome keeps the popup open while a file is chosen, Firefox does not: see `pickFile` in platform.js.
+function pickFile() {
+  const background = browser.extension.getBackgroundPage?.();
+  if (background) {
+    window.close(); // Before the rest, which an open popup would block
+    background.chooseSubtitles(tabId, { url: chosen, device: view.device, touched, selected });
+    return;
+  }
+  try {
+    $("#file").showPicker();
+  } catch {
+    $("#file").hidden = false; // Too long after the click for the browser, which wants another one
+  }
+}
+
+function startDialog() {
+  $("#audio").onchange = ({ target }) => { touched.audio = target.value; };
+  $("#subtitles").onchange = ({ target }) => {
+    if (target.value === ADD) {
+      target.value = selected; // Until there is a file
+      pickFile();
+      return;
+    }
+    if (target.value === ADDED) delete touched.subtitles;
+    else touched.subtitles = target.value;
+    renderSubtitles();
+  };
+  label($("#download"), message("download"));
+  $("#download").onclick = download;
+  $("#file").onchange = async ({ target }) => {
+    const [file] = target.files;
+    if (!file) return;
+    const data = [...new Uint8Array(await file.slice(0, MAX_SUBTITLES + 1).arrayBuffer())];
+    target.value = ""; // So that the same file can be chosen again
+    target.hidden = true;
+    post("subtitles", { url: chosen, file: { name: file.name, data } });
   };
   $("#cancel").onclick = closeDialog;
   $("#apply").onclick = () => {
@@ -299,11 +384,23 @@ function renderMissing() {
 startPlayer();
 startDialog();
 (async () => {
-  const [{ id }] = await browser.tabs.query({ active: true, currentWindow: true });
-  port = browser.runtime.connect({ name: String(id) });
+  [{ id: tabId }] = await browser.tabs.query({ active: true, currentWindow: true });
+  port = browser.runtime.connect({ name: String(tabId) });
   port.onMessage.addListener((news) => {
     if (news.subtitles) {
       onSubtitles(news.subtitles);
+      return;
+    }
+    if (news.resumed) {
+      onResumed(news.resumed);
+      return;
+    }
+    if (news.checked) {
+      onChecked(news.checked);
+      return;
+    }
+    if (news.downloaded) {
+      onDownloaded(news.downloaded);
       return;
     }
     view = { ...view, ...news };

@@ -11,8 +11,10 @@ It is grey, and turns blue when a page has a video or a device is playing one.
 ![The icon in the address bar of Firefox](docs/address-bar.png)
 
 - **Another video, audio or subtitles?** Click the name of the video at any time, change what you want, and *Apply*.
-- **Subtitles of your own?** Under *Subtitles*, add the full path of an SRT or VTT file, or its web address. If they come too soon or too late,
+- **Subtitles of your own?** Under *Subtitles*, choose *Add subtitles* and pick an SRT or VTT file. If they come too soon or too late,
   change the delay.
+- **Want to keep the subtitles?** The button next to them downloads them as an SRT file. It is there only when they can be: they
+  are yours, or a whole WebVTT track of an HLS stream, not live or encrypted.
 - **Several devices?** Each one plays its own video. Choose another to see what it is doing, even if it was not Farscreen to start it.
 - **It didn't play?** Click the name of the video to try another source for it, such as the page itself.
 - **Want to pause, jump or stop?** While a video plays on a device, the icon is there on every site, with the controls.
@@ -66,9 +68,33 @@ It copies itself here, and tells each browser it finds where it is:
 - If the system asks, allow the browser to find devices on the local network, and Farscreen to receive connections: that is
   how the device gets the video. A firewall on Linux has to let the device in too.
 - On Linux, browsers installed from Snap or Flatpak may not be able to start the helper.
-- To remove the helper, run it with `uninstall` instead of `install`.
 
 The browser starts the helper when you open the icon, and closes it when the browser quits.
+
+### Uninstalling the helper
+
+Quit the browsers first, since they may be running it. Then, in the terminal:
+
+**macOS**
+
+```bash
+"$HOME/Library/Application Support/Farscreen/farscreen" uninstall
+```
+
+**Linux**
+
+```bash
+~/.local/share/farscreen/farscreen uninstall
+```
+
+**Windows**, where a program cannot delete itself, so this downloads another copy to do it:
+
+```powershell
+powershell -c "cd ([IO.Path]::GetTempPath()); irm https://github.com/Oneiros90/farscreen/releases/latest/download/farscreen-Windows-x86_64.exe -OutFile farscreen.exe; .\farscreen.exe uninstall"
+```
+
+It deletes its folder, and what told the browsers where it was. The extension stays: remove it from the browser. If you installed
+yt-dlp and ffmpeg only for Farscreen, remove them the way you installed them.
 
 ## How a video gets to the device
 
@@ -103,7 +129,7 @@ It does not work with DRM-protected video (Netflix, Disney+, Prime Video and sim
 Nothing is sent until you choose a video for a device. Then the address of the video, the title of the page and the name of the site
 go to the helper on your computer, which contacts only that site and your device. There are no analytics.
 The extension remembers the devices it found and the languages you chose. While the helper serves a video, only the
-chosen device can fetch it. Subtitles are read from the path or the address you give, without cookies. The [privacy policy](PRIVACY.md) has the details.
+chosen device can fetch it. Subtitles are read from the file you choose. The [privacy policy](PRIVACY.md) has the details.
 
 | Permission | Why |
 | --- | --- |
@@ -136,7 +162,7 @@ cargo fmt
 | File | Role |
 | --- | --- |
 | `extension/detect.js` | Decides which videos a page offers (pure functions, unit tested) |
-| `extension/captions.js` | Reads subtitle files (pure functions, unit tested) |
+| `extension/captions.js` | Reads and writes subtitle files (pure functions, unit tested) |
 | `extension/content.js` | Reports `<video>` elements, including those in shadow DOM |
 | `extension/background.js` | Watches for stream playlists, shows the icon, talks to the helper |
 | `extension/choose.html` | What the icon opens |

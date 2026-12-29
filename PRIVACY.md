@@ -20,7 +20,8 @@ Only when you choose a video for a device, the extension gives the helper:
 
 The helper uses them to play the video. It contacts only the site of the video and the device you chose, both directly.
 If you installed [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/), the helper may run them on your
-computer for the same purpose. If you add subtitles, the helper reads the file you name, or the extension the address. Cookies, passwords and the text of pages are never read.
+computer for the same purpose. If you add subtitles, the extension reads the file you choose.
+When you select subtitles of the video, the extension checks with its site whether they can be downloaded, and downloads them if you ask. Cookies, passwords and the text of pages are never read.
 
 To find your devices, the helper asks those on your local network to answer. While the popup is open, it asks the device you
 see there what it is playing, to show you its controls. While it serves a video, only the device you chose can fetch it.

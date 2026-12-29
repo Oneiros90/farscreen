@@ -99,13 +99,14 @@ For Firefox, add:
 > - `webRequestBlocking` is used only for `filterResponseData` on HLS playlists. The data is passed through unmodified; reading it tells a main playlist from its individual qualities, and lists its languages, without a second request.
 > - `nativeMessaging` connects to the helper, whose source is in `helper/` in the public repository. It searches the network for DLNA players and serves video to the chosen one, which an extension cannot do.
 > - `storage` keeps the devices found and the languages chosen.
-> - Subtitles can be added by typing the path of an SRT or VTT file, which the helper reads, or a web address, which the extension fetches without cookies.
+> - Subtitles can be added by choosing an SRT or VTT file, which the extension reads.
+> - `browser_action` has the same popup as `page_action`. Firefox closes a popup when a file is chosen, and only that one can be opened again afterwards.
 > - `websiteContent` and `browsingActivity` are declared because the address of the chosen video, or of its page, the page title and the subtitles added are passed to the helper.
 
 ### Permissions for Chrome
 
 > - Single purpose: to play the video of the current page on another screen.
-> - Host access and `webRequest`: videos can be on any site, and their streams are recognized from the responses. Nothing is blocked or changed. Subtitles are fetched from the address that the user types.
+> - Host access and `webRequest`: videos can be on any site, and their streams are recognized from the responses. Nothing is blocked or changed. Subtitles are fetched from the site of the video when the user selects them, to tell whether they can be downloaded, and when the user downloads them.
 > - `webNavigation`: to forget a page's videos when the tab leaves it, and to know which site an embedded player belongs to.
 > - `nativeMessaging`: to talk to the helper, which finds DLNA players and serves video to the chosen one.
 > - `storage`: to keep the devices found and the languages chosen.

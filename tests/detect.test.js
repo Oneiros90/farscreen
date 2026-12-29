@@ -124,5 +124,5 @@ test("tracks are listed once, whatever the quality", () => {
 v1`;
   const { audio, subtitles } = D.parseHls(text, "https://a.example/m");
   assert.deepEqual(audio, [{ id: "ita|Italian", name: "Italian", selected: true }, { id: "eng|English", name: "English", selected: false }]);
-  assert.deepEqual(subtitles, [{ id: "eng|English [CC]", name: "English [CC]", selected: false }]);
+  assert.deepEqual(subtitles, [{ id: "eng|English [CC]", name: "English [CC]", selected: false, url: "https://a.example/s1" }]);
 });

@@ -1,4 +1,4 @@
-// Reads subtitle files, SRT or WebVTT (pure functions).
+// Reads subtitle files, SRT or WebVTT, and writes SRT (pure functions).
 "use strict";
 
 const Captions = (() => {
@@ -60,7 +60,57 @@ const Captions = (() => {
     return cues.map(([start, end, text]) => [Math.max(0, start + shift), end + shift, text]).filter(([, end]) => end > 0);
   }
 
-  return { decode, parse, delayed };
+  // The addresses of the pieces of a track, from its HLS playlist. Null when they do not make a file:
+  // the stream is live, they are encrypted, or they are inside an MP4.
+  function pieces(playlist, address) {
+    const isWhole = /^#EXT-X-ENDLIST/m.test(playlist);
+    const isPlain = !/^#EXT-X-MAP:|^#EXT-X-KEY:(?!.*METHOD=NONE)/m.test(playlist);
+    if (!playlist.trimStart().startsWith("#EXTM3U") || !isWhole || !isPlain) return null;
+    const lines = playlist.split(/\r\n|\r|\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+    const addresses = lines.map((line) => URL.parse(line, address)?.href);
+    // Parts of the same file come with the whole file.
+    return addresses.length && addresses.every(Boolean) ? [...new Set(addresses)] : null;
+  }
+
+  const CLOCK = 2 ** 33; // Where the clock of a stream starts again
+  const TICKS = 90; // of that clock, in a millisecond
+
+  // One list from the pieces of a WebVTT track. Each may say what its times are on the clock of the stream,
+  // which is taken to start with the first of them.
+  function join(texts) {
+    let first;
+    const all = texts.flatMap((text) => {
+      const [header] = text.split(/\r?\n\r?\n/, 1);
+      const map = header.match(/^X-TIMESTAMP-MAP=.*$/m)?.[0] || "";
+      const ticks = Number(map.match(/MPEGTS:(\d+)/)?.[1] ?? NaN);
+      const cues = parse(text);
+      if (Number.isNaN(ticks)) return cues;
+      first ??= ticks;
+      const passed = (((ticks - first) % CLOCK) + CLOCK) % CLOCK;
+      const local = map.match(/LOCAL:([\d:.]+)/)?.[1];
+      return delayed(cues, ((passed > CLOCK / 2 ? passed - CLOCK : passed) / TICKS - (local ? time(local) : 0)) / 1000);
+    });
+    // One that goes on in the next piece is in both.
+    const last = new Map(); // text -> the last one with it
+    return all.sort((a, b) => a[0] - b[0]).filter((cue) => {
+      const [start, end, text] = cue;
+      const known = last.get(text);
+      if (known && start <= known[1]) {
+        known[1] = Math.max(known[1], end);
+        return false;
+      }
+      last.set(text, cue);
+      return true;
+    });
+  }
+
+  function srt(cues) {
+    const pad = (n, length = 2) => String(n).padStart(length, "0");
+    const clock = (t) => `${pad(Math.floor(t / 3600000))}:${pad(Math.floor(t / 60000) % 60)}:${pad(Math.floor(t / 1000) % 60)},${pad(t % 1000, 3)}`;
+    return cues.map(([start, end, text], i) => `${i + 1}\n${clock(start)} --> ${clock(end)}\n${text}\n`).join("\n");
+  }
+
+  return { decode, parse, delayed, pieces, join, srt };
 })();
 
 if (typeof module !== "undefined") module.exports = Captions;

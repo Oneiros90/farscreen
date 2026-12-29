@@ -43,13 +43,15 @@ button { font: inherit; color: inherit; border: 0; text-align: start; cursor: po
 #dialog li button { display: grid; width: 100%; }
 #dialog li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #dialog li span + span { font-size: 12px; color: var(--muted); }
+#track { display: flex; gap: 6px; }
+#track label { flex: 1; }
+#track:has(#download:not([hidden])) select { width: 166px; }
+.choose #download { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; background: var(--raised); }
+#download svg { width: 18px; height: 18px; }
+#download.busy svg { animation: wait 0.6s ease-in-out infinite alternate; }
+@keyframes wait { to { transform: translateY(3px); } }
 #delay { width: 80px; height: 28px; }
-#dialog #adding { margin-bottom: 8px; padding: 10px; border-radius: 5px; background: var(--raised); }
-#dialog form { display: flex; flex-wrap: wrap; gap: 8px; }
-#dialog form label { width: 100%; margin: 0; }
-#dialog form input { flex: 1; min-width: 0; height: 28px; }
-#dialog form button { height: 28px; padding: 0 10px; background: var(--bg); }
-#unreadable { margin: 8px 0 0; }
+#file { width: 100%; }
 #dialog footer { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
 #apply { font-weight: 600; }
 .choose #apply:enabled { background: var(--link); color: var(--bg); }

@@ -73,14 +73,15 @@ const Detect = (() => {
   }
 
   // The sounds or the subtitles to choose from. The helper builds the same IDs.
-  function tracks(text, type) {
+  function tracks(text, type, baseUrl) {
     const found = new Map();
     for (const [line] of text.matchAll(/^#EXT-X-MEDIA:.*$/gm)) {
       const value = (name) => line.match(new RegExp(`[:,]${name}=(?:"([^"]*)"|([^,\\s]*))`))?.slice(1).find(Boolean) || "";
       const id = `${value("LANGUAGE")}|${value("NAME")}`;
       // Each quality may list the same tracks again.
       if (value("TYPE") !== type || found.has(id)) continue;
-      found.set(id, { id, name: value("NAME") || value("LANGUAGE"), selected: value("DEFAULT") === "YES" });
+      const track = { id, name: value("NAME") || value("LANGUAGE"), selected: value("DEFAULT") === "YES" };
+      found.set(id, baseUrl ? { ...track, url: URL.parse(value("URI"), baseUrl)?.href } : track);
     }
     return [...found.values()];
   }
@@ -99,7 +100,7 @@ const Detect = (() => {
       children: master ? listed.map((u) => withoutQuery(u.href)) : [],
       drm: DRM_KEY.test(text),
       audio: tracks(text, "AUDIO"),
-      subtitles: tracks(text, "SUBTITLES"),
+      subtitles: tracks(text, "SUBTITLES", baseUrl), // With their addresses, to download them
     };
   }
 

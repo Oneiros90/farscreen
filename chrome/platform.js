@@ -36,6 +36,10 @@ const Platform = {
     await (isShown ? browser.action.enable(tabId) : browser.action.disable(tabId));
   },
 
+  // The popup stays open while a file is chosen, so it asks by itself.
+  pickFile() {},
+  openPopup() {},
+
   // Calls the listener with every response, once it is over.
   onResponse(listener) {
     browser.webRequest.onCompleted.addListener((response) => {

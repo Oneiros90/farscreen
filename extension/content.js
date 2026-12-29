@@ -76,7 +76,8 @@ globalThis.browser ??= chrome; // Firefox has both
       case "scan": scanSoon(); break;
       case "pause": findVideos().forEach((v) => v.pause()); break;
       case "read":
-        fetch(message.url, { cache: "force-cache" }).then((r) => (r.ok ? r.text() : null)).catch(() => null).then(answer);
+        // Firefox keeps the `fetch` that names the page to the site apart from that of extensions.
+        (globalThis.content ?? globalThis).fetch(message.url, { cache: "force-cache" }).then((r) => (r.ok ? r.text() : null)).catch(() => null).then(answer);
         return true; // The answer comes later
     }
   });

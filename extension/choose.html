@@ -24,15 +24,13 @@
     <h1 id="heading" data-i18n="chooseTitle"></h1>
     <ul></ul>
     <label><span data-i18n="audio"></span><select id="audio"></select></label>
-    <label><span data-i18n="subtitles"></span><select id="subtitles"></select></label>
-    <div id="adding" hidden>
-      <form>
-        <label for="place" data-i18n="subtitlesHint"></label>
-        <input id="place" dir="ltr" placeholder="/…  https://…" required autocomplete="off" spellcheck="false">
-        <button data-i18n="add"></button>
-      </form>
-      <p id="unreadable" role="alert" data-i18n="subtitlesFailed" hidden></p>
+    <div id="track">
+      <label><span data-i18n="subtitles"></span><select id="subtitles"></select></label>
+      <button id="download" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z"></path></svg></button>
     </div>
+    <p id="undownloaded" role="alert" data-i18n="downloadFailed" hidden></p>
+    <input id="file" type="file" accept=".srt,.vtt" hidden>
+    <p id="unreadable" role="alert" data-i18n="subtitlesFailed" hidden></p>
     <label><span data-i18n="delay"></span><input id="delay" type="number" step="0.5"></label>
     <footer>
       <button id="cancel" data-i18n="cancel"></button>
