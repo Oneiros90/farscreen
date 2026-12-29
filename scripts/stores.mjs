@@ -104,10 +104,15 @@ async function chrome() {
   });
   const status = await call("fetchStatus");
   if (!status) throw new Error("The Chrome Web Store does not have this item: check CHROME_PUBLISHER and the access of the account");
-  const revisions = [status.publishedItemRevisionStatus, status.submittedItemRevisionStatus];
-  const had = revisions.find((revision) => revision?.distributionChannels?.some((channel) => channel.crxVersion === version));
-  if (isCheck) return console.log(`The keys of the Chrome Web Store work. ${version} is ${had?.state ?? "not there"}.`);
+  const { publishedItemRevisionStatus: published, submittedItemRevisionStatus: submitted } = status;
+  if (isCheck) {
+    console.log("The keys of the Chrome Web Store work. It answers:");
+    return console.log(JSON.stringify({ published, submitted, upload: status.lastAsyncUploadState }, null, 2));
+  }
+  const had = [published, submitted].find((revision) => revision?.distributionChannels?.some((channel) => channel.crxVersion === version));
   if (had) return console.log(`The Chrome Web Store already has ${version}: ${had.state}.`);
+  // The store may leave out the number of a version that it has not reviewed yet
+  if (submitted?.state === "PENDING_REVIEW") throw new Error(`Another submission is waiting for its review: ${JSON.stringify(submitted)}`);
   let { uploadState } = await call("upload", "POST", readFileSync(`dist/farscreen-chrome-${version}.zip`), "upload/");
   for (let tries = 0; uploadState === "IN_PROGRESS" && tries < 60; tries++) {
     await wait(5000);
