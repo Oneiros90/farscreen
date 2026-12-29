@@ -1,4 +1,5 @@
 # A tag such as v0.1.0 publishes the helper for every system. The command that the extension shows downloads it from there.
+# `npm run release` pushes the tag, after leaving the helper for macOS in a draft: GitHub often has no Mac to build it.
 name: Release
 on:
   push:
@@ -10,8 +11,6 @@ jobs:
     strategy:
       matrix:
         include: # The names follow uname, which the install command asks
-          - { os: macos-latest, target: aarch64-apple-darwin, name: farscreen-Darwin-arm64 }
-          - { os: macos-latest, target: x86_64-apple-darwin, name: farscreen-Darwin-x86_64 }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: farscreen-Linux-x86_64 }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: farscreen-Linux-aarch64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, name: farscreen-Windows-x86_64.exe }
@@ -43,9 +42,13 @@ jobs:
         with:
           merge-multiple: true
           path: files
-      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --generate-notes
+      - run: |
+          gh release upload "$GITHUB_REF_NAME" files/* --clobber
+          test "$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets | length')" = 5
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
   stores:
     needs: publish # A new extension may need the new helper
     uses: ./.github/workflows/stores.yml

@@ -22,11 +22,10 @@ Push the repository to GitHub as public: the extension downloads the helper from
 ### 3. The helper
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+npm run release
 ```
 
-The release workflow builds the helper for every system and publishes it. Then try the install command of the
+It builds the helper for macOS here, while the release workflow builds it for the other systems and publishes it. Then try the install command of the
 [README](../README.md#installing-the-helper) on a computer. The programs are not signed: the commands for macOS and Linux work
 anyway, while Windows may show a warning.
 
@@ -66,8 +65,9 @@ Then put the links to the two stores in the README.
 1. Raise `version` in `helper/Cargo.toml`, `helper/Cargo.lock`, `extension/manifest.json` and `chrome/manifest.json`, and write what
    changes in [CHANGELOG.md](../CHANGELOG.md). Then run the tests.
 2. Commit, push, and wait for the CI to pass.
-3. Push a tag such as `v0.2.0`. The release workflow publishes the helper, since the extension downloads the latest, and then submits the
-   extension to the two stores.
+3. On a Mac, run `npm run release`. It checks and builds the helper for macOS, which GitHub often has no computer for, and leaves it in
+   a draft release. Then it pushes the tag: the release workflow adds the other systems, publishes the helper, since the extension
+   downloads the latest, and submits the extension to the two stores. `npm run release -- --check` only builds, and publishes nothing.
 
 If a store fails, run its failed job again: a version that the store already has is not sent twice. To submit without a new tag, run the
 **Stores** workflow by hand:
