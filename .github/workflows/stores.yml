@@ -1,0 +1,49 @@
+# Submits the extension to addons.mozilla.org and the Chrome Web Store, after a release or by hand.
+name: Stores
+on:
+  workflow_call:
+    inputs:
+      store: { type: string, default: both }
+      check: { type: boolean, default: false }
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Where to submit it
+        type: choice
+        options: [both, firefox, chrome]
+      check:
+        description: Only try the keys, without sending anything
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  submit:
+    strategy:
+      fail-fast: false
+      matrix:
+        store: ${{ fromJSON(inputs.store == 'both' && '["firefox", "chrome"]' || format('["{0}"]', inputs.store)) }}
+    runs-on: ubuntu-latest
+    concurrency: store-${{ matrix.store }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check that the tag is the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version extension/manifest.json)"
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+      - if: matrix.store == 'firefox'
+        run: node scripts/stores.mjs firefox ${{ inputs.check && '--check' || '' }}
+        env:
+          AMO_KEY: ${{ secrets.AMO_KEY }}
+          AMO_SECRET: ${{ secrets.AMO_SECRET }}
+      - if: matrix.store == 'chrome'
+        run: node scripts/stores.mjs chrome ${{ inputs.check && '--check' || '' }}
+        env:
+          CHROME_PUBLISHER: ${{ secrets.CHROME_PUBLISHER }}
+          CHROME_ACCOUNT: ${{ secrets.CHROME_ACCOUNT }}

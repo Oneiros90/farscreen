@@ -63,14 +63,65 @@ Then put the links to the two stores in the README.
 
 ## The next releases
 
-1. Raise `version` in `helper/Cargo.toml`, `extension/manifest.json` and `chrome/manifest.json`, then run the tests.
-2. Commit, push, and push a tag such as `v0.2.0`. Wait for the helper to be published, since the extension downloads the latest.
-3. Run `npm run build`, and upload the two files to the existing items in the stores: **Upload New Version** on addons.mozilla.org,
-   **Package** on the Chrome Web Store.
-4. If they changed, update the [texts below](#texts), the screenshots and the privacy policy there too. addons.mozilla.org keeps its own copy
-   of the policy, while the Chrome Web Store has only its address.
+1. Raise `version` in `helper/Cargo.toml`, `helper/Cargo.lock`, `extension/manifest.json` and `chrome/manifest.json`, and write what
+   changes in [CHANGELOG.md](../CHANGELOG.md). Then run the tests.
+2. Commit, push, and wait for the CI to pass.
+3. Push a tag such as `v0.2.0`. The release workflow publishes the helper, since the extension downloads the latest, and then submits the
+   extension to the two stores.
+
+If a store fails, run its failed job again: a version that the store already has is not sent twice. To submit without a new tag, run the
+**Stores** workflow by hand:
+
+```bash
+gh workflow run stores.yml -f store=both
+```
+
+| | addons.mozilla.org | Chrome Web Store |
+| --- | --- | --- |
+| The extension | Sent | Sent |
+| What changed, from `CHANGELOG.md` | Sent | It has no place for it |
+| [Notes to reviewers](#notes-to-reviewers) | Sent | By hand, in **Test instructions** |
+| [Description](#description) | Sent | By hand |
+| Privacy policy | Sent, from `PRIVACY.md` | It has only the address |
+| [Permissions](#permissions-for-chrome) | Part of the notes | By hand |
+| Screenshots | By hand | By hand |
+
+What is sent replaces what was written on the site. `node scripts/stores.mjs` shows it without sending anything.
 
 The stores update the extension by themselves, but nobody updates the helper: a new extension meets old helpers.
+
+## The keys of the stores
+
+The workflow takes them from the secrets of the repository on GitHub. Each command asks for its value, or reads it from a file.
+
+For addons.mozilla.org, generate the [API credentials](https://addons.mozilla.org/developers/addon/api/key/). The first value is the *JWT issuer*,
+the second the *JWT secret*.
+
+```bash
+gh secret set AMO_KEY
+gh secret set AMO_SECRET
+```
+
+For the Chrome Web Store:
+
+1. In a project of the [Google Cloud console](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com), enable the
+   **Chrome Web Store API**.
+2. Create a [service account](https://console.cloud.google.com/iam-admin/serviceaccounts), without any role. In its **Keys** tab, add a key of
+   type JSON, which is downloaded.
+3. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), open **Publisher > Settings**, whose title is *Account*. Copy the
+   **Publisher ID**, and paste the email of the service account in the **Service account** box further down.
+4. Save both, then delete the file: whoever has it can publish the extension.
+
+```bash
+gh secret set CHROME_PUBLISHER
+gh secret set CHROME_ACCOUNT < the-downloaded-key.json
+```
+
+Then try them, without sending anything:
+
+```bash
+gh workflow run stores.yml -f store=both -f check=true
+```
 
 ## Texts
 
