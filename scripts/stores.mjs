@@ -106,8 +106,11 @@ async function chrome() {
   if (!status) throw new Error("The Chrome Web Store does not have this item: check CHROME_PUBLISHER and the access of the account");
   const { publishedItemRevisionStatus: published, submittedItemRevisionStatus: submitted } = status;
   if (isCheck) {
-    console.log("The keys of the Chrome Web Store work. It answers:");
-    return console.log(JSON.stringify({ published, submitted, upload: status.lastAsyncUploadState }, null, 2));
+    // No braces: GitHub hides them, as lines of the key
+    const show = (revision) => revision
+      ? `${revision.distributionChannels?.map((channel) => channel.crxVersion).join(", ") || "a version without number"}, ${revision.state}`
+      : "nothing";
+    return console.log(`The keys of the Chrome Web Store work. Published: ${show(published)}. Submitted: ${show(submitted)}.`);
   }
   const had = [published, submitted].find((revision) => revision?.distributionChannels?.some((channel) => channel.crxVersion === version));
   if (had) return console.log(`The Chrome Web Store already has ${version}: ${had.state}.`);
